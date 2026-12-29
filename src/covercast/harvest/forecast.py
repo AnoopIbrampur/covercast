@@ -49,12 +49,18 @@ def features_at(panel: Panel, t: int) -> pd.DataFrame:
     with np.errstate(all="ignore"):
         peak = np.nanmax(np.where(np.isnan(window), -np.inf, window), axis=1)
     first_seen = np.where((~np.isnan(k)).any(1), (~np.isnan(k)).argmax(1), t + 1)
-    ok = (np.nan_to_num(v0) > 0) & (peak >= MIN_PEAK) & (t - first_seen >= YEAR)
+    # Once a report says it is the season's last, the next weeks are known to be zero: nothing to forecast.
+    ok = (np.nan_to_num(v0) > 0) & (peak >= MIN_PEAK) & (t - first_seen >= YEAR) & ~panel.ended[:, t]
     if not ok.any():
         return pd.DataFrame()
 
     lk = _log(k)
     g = lambda a, b: _at(lk, a) - _at(lk, b)  # noqa: E731
+
+    def from_harvest(a: int, b: int) -> np.ndarray:
+        # A change from a week with no harvest is not a rate of growth: 0 to 40 would read as 80-fold.
+        return np.where(np.nan_to_num(_at(k, b)) > 0, g(a, b), np.nan)
+
     on = np.zeros(len(v0))
     alive = np.ones(len(v0), bool)
     for j in range(t, max(-1, t - 40), -1):
@@ -67,8 +73,8 @@ def features_at(panel: Panel, t: int) -> pd.DataFrame:
     for h in HORIZONS:
         exact, wide = [], []
         for back in range(YEAR, t + 1, YEAR):
-            exact.append(g(t + h - back, t - back))
-            wide += [g(t + h - back + s, t - back + s) for s in (-1, 0, 1)]
+            exact.append(from_harvest(t + h - back, t - back))
+            wide += [from_harvest(t + h - back + s, t - back + s) for s in (-1, 0, 1)]
         exact, wide = np.array(exact), np.array(wide)
         seen = (~np.isnan(exact)).sum(0)
         ly = exact[0]
@@ -102,7 +108,10 @@ def dataset(panel: Panel) -> pd.DataFrame:
 
 def paper_rules(f: pd.DataFrame, past: pd.DataFrame) -> pd.DataFrame:
     """Growth predictions a grower could work out by hand. `past` only sets the size of a USDA up or down."""
-    ly = f["ly_change"].fillna(0.0)
+    # Where last year says nothing (not yet harvesting), assume no change. Never plan past the
+    # busiest week of the past year, which stops a tiny base from blowing up.
+    room = _log(f["peak"]) - _log(f["v0"])
+    ly = np.minimum(f["ly_change"].fillna(0.0), room)
     known = past.dropna(subset=["y"])
     # "Expected to increase" says a direction, not a size: use how far volumes
     # have typically moved after the same call at the same lead time.

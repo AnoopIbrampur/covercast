@@ -32,9 +32,11 @@ def crew_test(f: pd.DataFrame, under: float, span: tuple[str, str], extra: dict[
     pred = F.walk_forward(f, WARMUP, span[1], costs, models)
     methods = [*F.PAPER_RULES, *models]
     scored = F.score(pred, methods, DEV[0], costs)
-    dev = scored[(scored["date"] >= DEV[0]) & (scored["date"] < DEV[1])]
+    # Development ends where its last outcome was settled before the test period began.
+    settled = scored["date"] + pd.to_timedelta(7 * (scored["h"] + F.SETTLE), unit="D")
+    dev = scored[(scored["date"] >= DEV[0]) & (settled < DEV[1])]
     best_paper = dev[dev["method"].isin(F.PAPER_RULES)].groupby("method")["cost"].mean().idxmin()
-    part = scored[(scored["date"] >= span[0]) & (scored["date"] < span[1])]
+    part = dev if span == DEV else scored[(scored["date"] >= span[0]) & (scored["date"] < span[1])]
     out = {"under_multiplier": under, "best_paper_rule_in_dev": best_paper, "cost_per_farm_week": _table(part).round(0).to_dict("index"),
            "model_vs_paper": F.compare(part, "model", best_paper), "scored": part}
     for name in extra or {}:
@@ -46,9 +48,10 @@ def season_test(panel: Panel, costs: S.ContractCosts, span: tuple[str, str]) -> 
     """Test 3."""
     d = S.decisions(panel, costs)
     rules = ["last_peak", "last_average", "last_best"]
-    dev = d[(d["start"] >= DEV[0]) & (d["start"] < DEV[1])]
+    over = d["start"] + pd.to_timedelta(7 * (d["weeks"] + F.SETTLE), unit="D")
+    dev = d[(d["start"] >= DEV[0]) & (over < DEV[1])]
     best = dev[dev["method"].isin(rules)].groupby("method")["cost"].mean().idxmin()
-    part = d[(d["start"] >= span[0]) & (d["start"] < span[1])]
+    part = dev if span == DEV else d[(d["start"] >= span[0]) & (d["start"] < span[1])]
     return {"up_front": costs.up_front, "under_multiplier": costs.under_multiplier, "best_paper_rule_in_dev": best,
             "cost_per_farm_season": part.groupby("method")[["crew", "cost"]].mean().round(0).to_dict("index"),
             "spread_vs_paper": S.compare(part, "spread", best), "decisions": part}

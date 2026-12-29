@@ -6,6 +6,7 @@ import pytest
 
 from covercast.harvest import forecast as F
 from covercast.harvest.crew import CrewCosts
+from covercast.harvest.panel import Panel
 
 from .harvest_synth import make
 
@@ -73,7 +74,31 @@ def test_scoring_is_paired_and_month_bootstrap_runs(data):
     assert out["diff"] < 0
 
 
-def test_blend_is_the_average_of_the_two_crews_even_when_last_year_had_ended():
-    f = pd.DataFrame({"h": [2, 2], "call": [0.0, 0.0], "ly_change": [np.log(3.0), -6.0], "y": [0.0, 0.0]})
-    blend = np.exp(F.paper_rules(f, f)["blend"])
-    assert np.allclose(blend, [2.0, 0.5], atol=0.01)
+def _paper(**over):
+    f = pd.DataFrame({"h": [2], "call": [0.0], "ly_change": [0.0], "y": [0.0], "v0": [100.0], "peak": [1000.0]}).assign(**over)
+    return np.exp(F.paper_rules(f, f).iloc[0])
+
+
+def test_paper_rules_survive_the_edges_of_a_season():
+    assert np.isclose(_paper(ly_change=np.log(3.0))["blend"], 2.0)
+    # Last year had already ended two weeks on: the average rule still keeps half the crew.
+    ended = _paper(ly_change=np.log(0.5 / 100.5))
+    assert ended["last_year_change"] < 0.01 and np.isclose(ended["blend"], 0.5, atol=0.01)
+    # Last year grew 400-fold from a tiny start: never plan past last year's busiest week.
+    boom = _paper(ly_change=6.0)
+    assert np.isclose(100.5 * boom["last_year_change"], 1000.5) and boom["blend"] < boom["last_year_change"]
+    assert _paper(ly_change=np.nan)["last_year_change"] == 1
+
+
+def test_no_growth_rate_is_taken_from_a_week_without_harvest():
+    v = np.full(130, 50.0)
+    v[60:70] = 0.0
+    prints = np.full((1, 130, 3), np.nan)
+    prints[0, :, 0] = v
+    weeks = pd.date_range("2019-01-05", periods=130, freq="7D")
+    p = Panel(pd.DataFrame({"commodity": ["CELERY"], "district": ["X"]}), weeks, prints, np.zeros((1, 130)),
+              weeks.to_numpy(), np.zeros((1, 130), bool))
+    f = F.features_at(p, 67 + 52).set_index("h")
+    assert np.isnan(f.loc[3, "ly_change"]) and f.loc[3, "level_ly"] < -4
+    p.ended[0, 125] = True
+    assert F.features_at(p, 125).empty and not F.features_at(p, 124).empty

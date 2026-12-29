@@ -14,6 +14,7 @@ from dataclasses import dataclass
 import numpy as np
 import pandas as pd
 
+from .forecast import SETTLE
 from .panel import Panel
 
 LEAD_WEEKS = 10  # H-2A job orders are filed 60-75 days before the start date (20 CFR 655.121)
@@ -51,9 +52,15 @@ def cheapest(scenarios: np.ndarray, c: ContractCosts) -> float:
 
 
 def _filled(v: np.ndarray) -> np.ndarray:
-    """Gaps inside a run of reports are interpolated; weeks with no report around them are off-season zeros."""
-    out = pd.Series(v).interpolate(limit=3, limit_area="inside")
-    return out.fillna(0.0).to_numpy()
+    """Interpolates gaps of up to three weeks (a missing report). Longer gaps stay unknown.
+
+    Weeks after a "LAST REPORT" are already zero. What is still missing is a
+    district that vanished or appeared without a note, which may be a rename.
+    """
+    x = pd.Series(v, dtype=float)
+    gap = x.isna()
+    size = gap.groupby((~gap).cumsum()).transform("sum")
+    return x.where(~(gap & (size <= 3)), x.interpolate(limit_area="inside")).to_numpy()
 
 
 def _year_weeks(k: int) -> int:
@@ -71,7 +78,9 @@ def window(history: np.ndarray, t: int) -> tuple[int, int] | None:
     years = [v[t + 1 - _year_weeks(k + 1) : t + 1 - _year_weeks(k)][:52] for k in range(6) if t + 1 - _year_weeks(k + 1) >= 0]
     if not years:
         return None
-    curve = np.mean(years, axis=0)  # curve[j] is the usual volume in week t+1+j
+    known = [~np.isnan(y) for y in years]
+    # curve[j] is the usual volume in week t+1+j, over the years where it is known
+    curve = np.nansum(years, axis=0) / np.maximum(np.sum(known, axis=0), 1)
     if curve.max() <= 0:
         return None
     on = curve >= WINDOW_SHARE * curve.max()
@@ -91,13 +100,13 @@ def window(history: np.ndarray, t: int) -> tuple[int, int] | None:
 
 
 def past_seasons(v: np.ndarray, start: int, weeks: int, t: int) -> list[np.ndarray]:
-    """The same contract weeks in earlier years, newest first, only where all of them were over by week t."""
+    """The same contract weeks in earlier years, newest first, where all of them were over by week t and known."""
     out = []
     for k in range(1, 7):
         a = start - _year_weeks(k)
         if a < 0:
             break
-        if a + weeks - 1 <= t:
+        if a + weeks - 1 <= t and not np.isnan(v[a : a + weeks]).any():
             out.append(v[a : a + weeks])
     return out
 
@@ -138,7 +147,9 @@ def decisions(panel: Panel, costs: ContractCosts, min_seasons: int = 2) -> pd.Da
         filled = {s: _filled(k[s]) for s in range(S)}
         for s, (start, weeks) in found:
             seasons = past_seasons(filled[s], start, weeks, t)
-            if len(seasons) < min_seasons or start + weeks > T or seasons[0].max() <= 0:
+            if len(seasons) < min_seasons or start + weeks + SETTLE > T or seasons[0].max() <= 0:
+                continue
+            if np.isnan(truth[s, start : start + weeks]).any():
                 continue
             # Year-to-year changes everywhere, over these same calendar weeks, that were already over.
             changes = []

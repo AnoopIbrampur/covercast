@@ -25,7 +25,7 @@ CROPS = {"CANTALOUPS": "CANTALOUPES", "GREENS": "GREENS, KALE"}
 
 
 # The end of the entry above ("... LAST REPORT.") can run into a district's name.
-_STRAY = re.compile(r"^(?:(?:FIRST |LAST )?REPORT|DATE CORRECTED) (?=[A-Z])")
+_STRAY = re.compile(r"^(?:(?:FIRST |LAST |FINAL )?REPORT|DATE CORRECTED) (?=[A-Z])")
 
 
 def district(name: str) -> str:

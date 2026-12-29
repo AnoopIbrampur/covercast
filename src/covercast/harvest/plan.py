@@ -59,6 +59,8 @@ def contract_plan(panel: Panel, s: int, peak_crew: float, costs: S.ContractCosts
     while start <= T - 1 + S.LEAD_WEEKS:
         start += 52
     seasons = S.past_seasons(filled[s], start, weeks, T - 1)
+    if not seasons:
+        raise SystemExit("No complete past season for this crop and district.")
     changes = []
     for other in filled:
         o = S.past_seasons(other, start, weeks, T - 1)

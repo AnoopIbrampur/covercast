@@ -4,7 +4,7 @@ import numpy as np
 import pytest
 
 from covercast.harvest.season import (
-    CREWS, LEAD_WEEKS, ContractCosts, _shift, cheapest, compare, decisions, scenarios, season_change, season_cost, window,
+    CREWS, LEAD_WEEKS, ContractCosts, _filled, _shift, cheapest, compare, decisions, past_seasons, scenarios, season_change, season_cost, window,
 )
 
 from .harvest_synth import make
@@ -76,3 +76,16 @@ def test_hindsight_is_never_beaten(panel):
     assert (d.drop(columns="hindsight").min(axis=1) >= d["hindsight"] - 1e-6).all()
     out = compare(decisions(panel, ContractCosts()), "hindsight", "last_peak")
     assert out["diff"] <= 0
+
+
+def test_a_missing_report_is_bridged_but_an_unexplained_gap_stays_unknown():
+    v = np.array([4, np.nan, np.nan, 10, 8, np.nan, np.nan, np.nan, np.nan, 6, np.nan])
+    f = _filled(v)
+    assert f[:5].tolist() == [4, 6, 8, 10, 8] and np.isnan(f[5:9]).all() and np.isnan(f[10])
+
+
+def test_seasons_with_unknown_weeks_are_not_history():
+    v = np.ones(200)
+    assert len(past_seasons(v, 190, 10, 185)) == 3
+    v[190 - 52 + 3] = np.nan
+    assert len(past_seasons(v, 190, 10, 185)) == 2
