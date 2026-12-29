@@ -9,10 +9,12 @@ from __future__ import annotations
 
 import re
 import time
+import urllib.error
 import urllib.request
 from pathlib import Path
 
 from ..config import RAW_DIR
+from ..weather import _ssl_context
 
 BASE = "https://esmis.nal.usda.gov"
 INDEX = f"{BASE}/publication/fresh-fruit-and-vegetable-national-shipping-point-trends?page={{}}"
@@ -32,8 +34,18 @@ def parse_index(html: str) -> list[tuple[str, str]]:
 
 def _get(url: str) -> bytes:
     req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0 (research script)"})
-    with urllib.request.urlopen(req, timeout=60) as r:
-        return r.read()
+    for attempt in range(5):
+        try:
+            with urllib.request.urlopen(req, timeout=60, context=_ssl_context()) as r:
+                return r.read()
+        except urllib.error.HTTPError as e:
+            if e.code < 500 and e.code != 429 or attempt == 4:
+                raise
+        except (urllib.error.URLError, TimeoutError):
+            if attempt == 4:
+                raise
+        time.sleep(CRAWL_DELAY * 2 ** (attempt + 1))
+    raise AssertionError("unreachable")
 
 
 def fetch(out_dir: Path = TRENDS_DIR, get=_get, sleep=time.sleep) -> Path:
@@ -64,7 +76,13 @@ def fetch(out_dir: Path = TRENDS_DIR, get=_get, sleep=time.sleep) -> Path:
         if dest.exists():
             continue
         part = dest.with_suffix(".part")
-        part.write_bytes(get(path if path.startswith("http") else BASE + path))
+        try:
+            part.write_bytes(get(path if path.startswith("http") else BASE + path))
+        except urllib.error.HTTPError as e:
+            # One missing report leaves no gap: its neighbours cover the same weeks.
+            print(f"{day}: HTTP {e.code}, skipped", flush=True)
+            sleep(CRAWL_DELAY)
+            continue
         part.rename(dest)
         if i % 20 == 0:
             print(f"{i}/{len(order)} reports", flush=True)

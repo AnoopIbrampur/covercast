@@ -21,7 +21,7 @@ dependencies = [
 # Fetching weather from Open-Meteo (covercast.weather).
 weather = ["certifi>=2024.2"]
 # Reading USDA shipment reports (covercast.harvest).
-harvest = ["pypdf>=5.0"]
+harvest = ["pypdf>=5.0", "certifi>=2024.2"]
 dev = ["pytest>=8.0", "pypdf>=5.0"]
 
 [project.scripts]
