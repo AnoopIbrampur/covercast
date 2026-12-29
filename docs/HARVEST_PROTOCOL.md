@@ -87,3 +87,30 @@ The test was scored once from `a0ef5c1`. A review of that run then found two mis
 2. The interval for test 3 resampled crop-district pairs, not districts as written above. Crops in one valley move together, so it came out too narrow. It now resamples districts.
 
 A first version of fix 1 had no grace period. It would have dropped 26 real seasons, mostly late ones, so it was replaced before any scoring.
+
+## Fresh test: reports after September 2025
+
+Written on 2026-12-29, after the results above and before looking at any volume from the new period.
+
+**What I have already seen.** USDA's data feed (My Market News report 1662) covers February 2021 to now. I downloaded all of it to check the layout. For reports after 2025-09-22 I have looked at crop names, district names, dates and row counts, and at no volumes. The older part was compared with the PDF reports and used to work out how the feed shows that a season is over.
+
+**The question.** Does the same model, with nothing changed, still beat the paper rule on months it has never seen? Same 72 crop-district pairs, features, settings, padding and refits every eight weeks. The paper rule is `blend`, fixed, not picked again.
+
+**Forecasts scored.** Those made from the report for the week ending 2025-09-27 up to the last one whose outcome is printed, 2 to 4 weeks ahead.
+
+**Main result.** Model against `blend`, short hours at twice the wage, counting only weeks when the district was still harvesting. The number to compare it with is the 21% above, not the 24%. I use harvest weeks because the feed leaves out the "LAST REPORT" note, so a season's end has to be inferred, and this way the inference can't create or remove a scored week. It passes on the same terms as test 1: the 95% interval excludes zero (whole calendar months) and the saving is at least 5%. I will also say whether 21% falls inside the new interval. There are only about 15 months, so the interval will be wide.
+
+**Also reported, whichever way they go.** All weeks including inferred season ends; short hours at 1.5 and 3 times the wage; the other paper rules; and visa workers, as a description only, because one year holds few seasons. Weather is not tested again.
+
+**Season ends in the feed.** A district counts as finished when it is missing from three reports in a row and its last entry said shippers were finishing, said movement would decrease, or had no movement text. The zeros start the week after the last entry, and a method only learns of them once the third report is out. Fewer than three missing reports at the end of the data stay unknown. No forecast is dropped because a season turns out to have ended: that would use the future.
+
+**Data.** PDF reports up to the week ending 2025-09-20, the feed after that, in a separate file.
+
+**Checks that must pass before scoring.**
+1. Built from both sources, the 72 pairs carry the same figures over the weeks they share.
+2. A rehearsal: pretend the PDFs stopped in June 2024, run the next 66 weeks from the feed, and compare with the PDF result for the same weeks. The saving in harvest weeks has to agree within about 2 points.
+3. In that rehearsal, replacing later reports with noise changes neither the forecasts nor which forecasts exist.
+4. The published test still gives the published numbers.
+5. Coverage of the new period, looking only at whether a figure is printed: pairs with no entries, and whole seasons of zeros.
+
+**After scoring.** The first scored number is the headline. If I find a mistake later, the correction goes next to it and does not replace it.
