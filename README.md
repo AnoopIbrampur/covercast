@@ -99,9 +99,9 @@ Restaurants under 15 covers a day barely need a forecast, since one person cover
 
 ## Harvest crews
 
-The same idea on farms: how many pickers to plan 2 to 4 weeks ahead, tested on 338 weeks of USDA shipping reports from 2019 to 2025. With the rules written down first and 2023 to 2025 scored once, it wasted 23% less labor cost than the best rule you could run on paper, or 20% leaving out the weeks when a season had simply ended. Weather didn't help at all. Choosing how many visa workers to contract 10 weeks ahead came out only 1% better, which I don't count as a win.
+The same idea on farms: how many pickers to plan 2 to 4 weeks ahead, tested on 338 weeks of USDA shipping reports from 2019 to 2025. On 2023 to 2025 it wasted 24% less labor cost than the best of four rules you could run on paper, or 21% leaving out the weeks when a season had simply ended. Weather didn't help. Choosing how many visa workers to contract 10 weeks ahead came out only 1% better, which I don't count as a win.
 
-These are growing districts, not farms, and no grower has looked at it. Full results: [docs/HARVEST.md](docs/HARVEST.md). Rules and changes: [docs/HARVEST_PROTOCOL.md](docs/HARVEST_PROTOCOL.md).
+The rules were written down first. I then found two mistakes after scoring, fixed them and scored again, and both sets of numbers are published. These are growing districts, not farms, and no grower has looked at it. Full results: [docs/HARVEST.md](docs/HARVEST.md). Rules and changes: [docs/HARVEST_PROTOCOL.md](docs/HARVEST_PROTOCOL.md).
 
 ## Two things that went wrong
 

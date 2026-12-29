@@ -73,6 +73,8 @@ def dispatch(args: argparse.Namespace) -> None:
         summary = run(panel, w, DEV if args.split == "dev" else TEST, out)
         print(json.dumps(summary, indent=1, default=str))
     elif cmd == "plan":
+        import pandas as pd
+
         from .crew import CrewCosts
         from .plan import contract_plan, crew_plan, find
         from .season import ContractCosts
@@ -81,6 +83,8 @@ def dispatch(args: argparse.Namespace) -> None:
         s = find(panel, args.crop, args.district)
         name = " | ".join(panel.series.iloc[s])
         print(f"{name}, {args.peak_crew:.0f} workers in last year's busiest week, data to {panel.weeks[-1].date()}\n")
+        if pd.Timestamp.now() - panel.weeks[-1] > pd.Timedelta(days=21):
+            print("The data is out of date, so this shows what the plan would have been then. It is not advice for today.\n")
         c = contract_plan(panel, s, args.peak_crew, ContractCosts(args.wage, up_front=args.up_front, under_multiplier=args.under_multiplier))
         print(f"Next season: {c['weeks']} weeks from about {c['start'].date()}. Contract {c['contract']:.0f} visa workers.")
         print(f"  expected cost ${c['cost']:,.0f}; at last year's peak ({c['last_peak']:.0f}) ${c['last_peak_cost']:,.0f}; "

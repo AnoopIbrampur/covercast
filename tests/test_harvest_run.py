@@ -6,6 +6,8 @@ import numpy as np
 import pandas as pd
 import pytest
 
+from covercast.cli import main
+from covercast.harvest import cli
 from covercast.harvest import forecast as F
 from covercast.harvest import plan as P
 from covercast.harvest import run as R
@@ -58,3 +60,11 @@ def test_contract_plan_beats_both_simple_rules_on_its_own_scenarios(panel):
 def test_find_lists_choices_when_the_name_is_ambiguous(panel):
     with pytest.raises(SystemExit, match="Choose from"):
         P.find(panel, "CELERY", "DISTRICT")
+
+
+def test_plan_command_prints_a_plan_and_warns_when_the_data_is_old(panel, monkeypatch, capsys):
+    monkeypatch.setattr(cli, "load_panel", lambda: panel)
+    monkeypatch.setattr(P, "find", lambda *_: 1)
+    main(["harvest", "plan", "STRAWBERRIES", "DISTRICT 1"])
+    out = capsys.readouterr().out
+    assert "not advice for today" in out and "Contract" in out and "visa workers" in out
