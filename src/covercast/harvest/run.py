@@ -16,6 +16,9 @@ from .panel import Panel
 
 DEV = ("2021-01-01", "2023-01-01")  # paper rules and settings are picked here
 TEST = ("2023-01-01", "2030-01-01")
+LAST_PDF_WEEK = "2025-09-20"
+FRESH = ("2025-09-27", "2030-01-01")  # reports nobody had looked at when the model was frozen
+FRESH_LAST_WEEK = "2026-12-26"  # scored once with data up to here; newer reports must not change that result
 WARMUP = "2020-06-01"  # forecasts made from here on, so padding has a past to learn from
 UNDER = (1.5, 2.0, 3.0)
 
@@ -26,7 +29,7 @@ def _table(scored: pd.DataFrame) -> pd.DataFrame:
 
 
 def crew_test(f: pd.DataFrame, under: float, span: tuple[str, str], extra: dict[str, list[str]] | None = None,
-              params: dict = F.PARAMS) -> dict:
+              params: dict = F.PARAMS, paper: str | None = None) -> dict:
     """Test 1, and test 2 when `extra` names models with weather columns."""
     costs = CrewCosts(under_multiplier=under)
     models = {"model": F.FEATURES, **(extra or {})}
@@ -37,6 +40,7 @@ def crew_test(f: pd.DataFrame, under: float, span: tuple[str, str], extra: dict[
     settled = scored["date"] + pd.to_timedelta(7 * (scored["h"] + F.SETTLE), unit="D")
     dev = scored[(scored["date"] >= DEV[0]) & (settled < DEV[1])]
     best_paper = dev[dev["method"].isin(F.PAPER_RULES)].groupby("method")["cost"].mean().idxmin()
+    best_paper = paper or best_paper
     part = dev if span == DEV else scored[(scored["date"] >= span[0]) & (scored["date"] < span[1])]
     out = {"under_multiplier": under, "best_paper_rule_in_dev": best_paper, "cost_per_farm_week": _table(part).round(0).to_dict("index"),
            "model_vs_paper": F.compare(part, "model", best_paper),
@@ -61,7 +65,8 @@ def season_test(panel: Panel, costs: S.ContractCosts, span: tuple[str, str]) -> 
 
 
 def run(panel: Panel, weather: dict | None, span: tuple[str, str], out_dir: Path, workers: int = 5,
-        params: dict = F.PARAMS) -> dict:
+        params: dict = F.PARAMS, paper: str | None = None) -> dict:
+    """`paper` names the paper rule to compare with. Left out, it is the one that was best in development."""
     f = F.dataset(panel)
     extra = {}
     if weather is not None:
@@ -74,7 +79,7 @@ def run(panel: Panel, weather: dict | None, span: tuple[str, str], out_dir: Path
                  ((3000, 2.0), (2000, 2.0), (5000, 2.0), (3000, 1.5), (3000, 3.0))]
     # Many small fits: one core each, side by side, longest first.
     with ProcessPoolExecutor(workers, initializer=threadpool_limits, initargs=(1,)) as pool:
-        jobs = {u: pool.submit(crew_test, f, u, span, extra if u == 2.0 else None, params) for u in (2.0, 1.5, 3.0)}
+        jobs = {u: pool.submit(crew_test, f, u, span, extra if u == 2.0 else None, params, paper) for u in (2.0, 1.5, 3.0)}
         season = [pool.submit(season_test, panel, c, span) for c in contracts]
         crew, season = [jobs[u].result() for u in UNDER], [j.result() for j in season]
     out_dir = Path(out_dir)
