@@ -97,6 +97,12 @@ The model's range saves $16 per store-week (interval $14 to $19) against the pad
 
 Restaurants under 15 covers a day barely need a forecast, since one person covers the evening either way. For the five busiest restaurants (over 60 a day) the model only ties the average, and the average is the more accurate forecast for them.
 
+## Harvest crews
+
+The same idea on farms: how many pickers to plan 2 to 4 weeks ahead, tested on 338 weeks of USDA shipping reports from 2019 to 2025. With the rules written down first and 2023 to 2025 scored once, it wasted 23% less labor cost than the best rule you could run on paper, or 20% leaving out the weeks when a season had simply ended. Weather didn't help at all. Choosing how many visa workers to contract 10 weeks ahead came out only 1% better, which I don't count as a win.
+
+These are growing districts, not farms, and no grower has looked at it. Full results: [docs/HARVEST.md](docs/HARVEST.md). Rules and changes: [docs/HARVEST_PROTOCOL.md](docs/HARVEST_PROTOCOL.md).
+
 ## Two things that went wrong
 
 My first forecast ranges were calibrated on a model trained four to eight weeks before the days it was checked on, while real forecasts are made zero to two weeks out. These stores were growing, so the old model's errors leaned high and the medians were five points off (55% of days fell under the median instead of 50%). Calibrating on forecasts made the way real ones are fixed most of it. Coverage at the 10, 25, 50, 75 and 90% levels is now 10.8, 26.8, 52.8, 77.0 and 90.9%.
@@ -147,7 +153,14 @@ On the real data, accept the competition rules on Kaggle, unzip the CSVs into ar
 .venv/bin/python scripts/weather_experiment.py
 ```
 
-The backtest takes about 10 minutes and the shift replay about 13 on a laptop. Tables go to artifacts/results/. The Kaggle data and anything containing its visitor counts stay out of git.
+Harvest crews need no download, the parsed USDA data is in data/:
+
+```bash
+.venv/bin/covercast harvest plan STRAWBERRIES "SANTA MARIA" --peak-crew 60
+.venv/bin/covercast harvest backtest --split test --no-weather
+```
+
+The restaurant backtest takes about 10 minutes and the shift replay about 13 on a laptop. Tables go to artifacts/results/. The Kaggle data and anything containing its visitor counts stay out of git.
 
 ## What I'd want next
 

@@ -69,7 +69,7 @@ def dispatch(args: argparse.Namespace) -> None:
             from .weather import arrays
 
             w = arrays(panel, places_for(panel))
-        out: Path = OUT / args.split
+        out: Path = OUT / (args.split if w is not None else f"{args.split}_no_weather")
         summary = run(panel, w, DEV if args.split == "dev" else TEST, out)
         print(json.dumps(summary, indent=1, default=str))
     elif cmd == "plan":
