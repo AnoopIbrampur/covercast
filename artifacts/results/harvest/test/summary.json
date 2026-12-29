@@ -1,0 +1,440 @@
+{
+  "span": [
+    "2023-01-01",
+    "2030-01-01"
+  ],
+  "series": 72,
+  "crew": [
+    {
+      "under_multiplier": 1.5,
+      "best_paper_rule_in_dev": "blend",
+      "cost_per_farm_week": {
+        "model": {
+          "2": 16834.0,
+          "3": 18220.0,
+          "4": 19116.0,
+          "all": 18050.0
+        },
+        "blend": {
+          "2": 20930.0,
+          "3": 23414.0,
+          "4": 25200.0,
+          "all": 23167.0
+        },
+        "last_year_change": {
+          "2": 24075.0,
+          "3": 25468.0,
+          "4": 26008.0,
+          "all": 25177.0
+        },
+        "last_week": {
+          "2": 22224.0,
+          "3": 26354.0,
+          "4": 29671.0,
+          "all": 26059.0
+        },
+        "usda_call": {
+          "2": 22475.0,
+          "3": 26956.0,
+          "4": 30410.0,
+          "all": 26588.0
+        }
+      },
+      "model_vs_paper": {
+        "a": "model",
+        "b": "blend",
+        "diff": -5117.879262925524,
+        "ci": [
+          -6151.994514551517,
+          -4153.5431474131365
+        ],
+        "pct": -0.2209080890546957,
+        "months_won": 30,
+        "months": 33,
+        "n": 9580
+      },
+      "model_vs_paper_in_season": {
+        "a": "model",
+        "b": "blend",
+        "diff": -4157.13350707538,
+        "ci": [
+          -5150.887606318378,
+          -3165.7272014796754
+        ],
+        "pct": -0.18158659307769937,
+        "months_won": 29,
+        "months": 33,
+        "n": 8980
+      }
+    },
+    {
+      "under_multiplier": 2.0,
+      "best_paper_rule_in_dev": "blend",
+      "cost_per_farm_week": {
+        "model": {
+          "2": 19454.0,
+          "3": 21122.0,
+          "4": 22409.0,
+          "all": 20986.0
+        },
+        "past_weather": {
+          "2": 19472.0,
+          "3": 21151.0,
+          "4": 22488.0,
+          "all": 21028.0
+        },
+        "perfect_weather": {
+          "2": 19484.0,
+          "3": 21270.0,
+          "4": 22616.0,
+          "all": 21114.0
+        },
+        "blend": {
+          "2": 24922.0,
+          "3": 27906.0,
+          "4": 29985.0,
+          "all": 27588.0
+        },
+        "last_year_change": {
+          "2": 28836.0,
+          "3": 30678.0,
+          "4": 31441.0,
+          "all": 30310.0
+        },
+        "last_week": {
+          "2": 26456.0,
+          "3": 31333.0,
+          "4": 35167.0,
+          "all": 30958.0
+        },
+        "usda_call": {
+          "2": 26455.0,
+          "3": 31877.0,
+          "4": 36294.0,
+          "all": 31510.0
+        }
+      },
+      "model_vs_paper": {
+        "a": "model",
+        "b": "blend",
+        "diff": -6602.450620773611,
+        "ci": [
+          -7949.782548323803,
+          -5320.873561053373
+        ],
+        "pct": -0.2393220295356728,
+        "months_won": 30,
+        "months": 33,
+        "n": 9580
+      },
+      "model_vs_paper_in_season": {
+        "a": "model",
+        "b": "blend",
+        "diff": -5792.6564885309945,
+        "ci": [
+          -7159.375417523415,
+          -4499.8846304420185
+        ],
+        "pct": -0.21051001952754836,
+        "months_won": 29,
+        "months": 33,
+        "n": 8980
+      },
+      "past_weather_vs_model": {
+        "a": "past_weather",
+        "b": "model",
+        "diff": 41.991681965486364,
+        "ci": [
+          -127.76420245117427,
+          220.6083964999905
+        ],
+        "pct": 0.002000967094265795,
+        "months_won": 16,
+        "months": 33,
+        "n": 9580
+      },
+      "perfect_weather_vs_model": {
+        "a": "perfect_weather",
+        "b": "model",
+        "diff": 127.96934585999958,
+        "ci": [
+          -41.70829654795477,
+          297.03159008991486
+        ],
+        "pct": 0.006097932689408338,
+        "months_won": 11,
+        "months": 33,
+        "n": 9580
+      }
+    },
+    {
+      "under_multiplier": 3.0,
+      "best_paper_rule_in_dev": "blend",
+      "cost_per_farm_week": {
+        "model": {
+          "2": 23974.0,
+          "3": 26134.0,
+          "4": 27765.0,
+          "all": 25945.0
+        },
+        "blend": {
+          "2": 31950.0,
+          "3": 35679.0,
+          "4": 38425.0,
+          "all": 35330.0
+        },
+        "last_year_change": {
+          "2": 37204.0,
+          "3": 39744.0,
+          "4": 41129.0,
+          "all": 39346.0
+        },
+        "last_week": {
+          "2": 33962.0,
+          "3": 40073.0,
+          "4": 45021.0,
+          "all": 39650.0
+        },
+        "usda_call": {
+          "2": 33513.0,
+          "3": 40417.0,
+          "4": 46711.0,
+          "all": 40172.0
+        }
+      },
+      "model_vs_paper": {
+        "a": "model",
+        "b": "blend",
+        "diff": -9385.092162230078,
+        "ci": [
+          -11323.113266977174,
+          -7537.354796138399
+        ],
+        "pct": -0.2656374173961561,
+        "months_won": 31,
+        "months": 33,
+        "n": 9580
+      },
+      "model_vs_paper_in_season": {
+        "a": "model",
+        "b": "blend",
+        "diff": -8831.694274826315,
+        "ci": [
+          -10895.615459892457,
+          -6937.824701460383
+        ],
+        "pct": -0.24783264942415908,
+        "months_won": 31,
+        "months": 33,
+        "n": 8980
+      }
+    }
+  ],
+  "contract": [
+    {
+      "up_front": 3000,
+      "under_multiplier": 2.0,
+      "best_paper_rule_in_dev": "last_best",
+      "cost_per_farm_season": {
+        "hindsight": {
+          "crew": 70.0,
+          "cost": 1579511.0
+        },
+        "last_average": {
+          "crew": 63.0,
+          "cost": 1713729.0
+        },
+        "last_best": {
+          "crew": 76.0,
+          "cost": 1736219.0
+        },
+        "last_peak": {
+          "crew": 100.0,
+          "cost": 2062844.0
+        },
+        "spread": {
+          "crew": 72.0,
+          "cost": 1719184.0
+        }
+      },
+      "spread_vs_paper": {
+        "a": "spread",
+        "b": "last_best",
+        "diff": -17035.09183115551,
+        "ci": [
+          -25487.993529926443,
+          -9769.710496476126
+        ],
+        "pct": -0.00981160370270519,
+        "seasons": 128,
+        "districts": 23,
+        "seasons_won": 63,
+        "seasons_tied": 13
+      }
+    },
+    {
+      "up_front": 2000,
+      "under_multiplier": 2.0,
+      "best_paper_rule_in_dev": "last_best",
+      "cost_per_farm_season": {
+        "hindsight": {
+          "crew": 72.0,
+          "cost": 1508002.0
+        },
+        "last_average": {
+          "crew": 63.0,
+          "cost": 1650995.0
+        },
+        "last_best": {
+          "crew": 77.0,
+          "cost": 1669592.0
+        },
+        "last_peak": {
+          "crew": 100.0,
+          "cost": 1962844.0
+        },
+        "spread": {
+          "crew": 74.0,
+          "cost": 1653382.0
+        }
+      },
+      "spread_vs_paper": {
+        "a": "spread",
+        "b": "last_best",
+        "diff": -16210.400423205647,
+        "ci": [
+          -26105.361638436974,
+          -5509.609151977999
+        ],
+        "pct": -0.009709196843821103,
+        "seasons": 128,
+        "districts": 23,
+        "seasons_won": 70,
+        "seasons_tied": 13
+      }
+    },
+    {
+      "up_front": 5000,
+      "under_multiplier": 2.0,
+      "best_paper_rule_in_dev": "last_best",
+      "cost_per_farm_season": {
+        "hindsight": {
+          "crew": 65.0,
+          "cost": 1716878.0
+        },
+        "last_average": {
+          "crew": 63.0,
+          "cost": 1839198.0
+        },
+        "last_best": {
+          "crew": 70.0,
+          "cost": 1856598.0
+        },
+        "last_peak": {
+          "crew": 100.0,
+          "cost": 2262844.0
+        },
+        "spread": {
+          "crew": 67.0,
+          "cost": 1838218.0
+        }
+      },
+      "spread_vs_paper": {
+        "a": "spread",
+        "b": "last_best",
+        "diff": -18379.664820993676,
+        "ci": [
+          -33170.49569164681,
+          -6985.349098668259
+        ],
+        "pct": -0.009899646538390722,
+        "seasons": 128,
+        "districts": 23,
+        "seasons_won": 62,
+        "seasons_tied": 7
+      }
+    },
+    {
+      "up_front": 3000,
+      "under_multiplier": 1.5,
+      "best_paper_rule_in_dev": "last_best",
+      "cost_per_farm_season": {
+        "hindsight": {
+          "crew": 62.0,
+          "cost": 1525867.0
+        },
+        "last_average": {
+          "crew": 63.0,
+          "cost": 1616892.0
+        },
+        "last_best": {
+          "crew": 67.0,
+          "cost": 1637672.0
+        },
+        "last_peak": {
+          "crew": 100.0,
+          "cost": 2039595.0
+        },
+        "spread": {
+          "crew": 60.0,
+          "cost": 1600959.0
+        }
+      },
+      "spread_vs_paper": {
+        "a": "spread",
+        "b": "last_best",
+        "diff": -36713.29389593284,
+        "ci": [
+          -60865.126325559555,
+          -13931.026717757066
+        ],
+        "pct": -0.02241797986023289,
+        "seasons": 128,
+        "districts": 23,
+        "seasons_won": 57,
+        "seasons_tied": 14
+      }
+    },
+    {
+      "up_front": 3000,
+      "under_multiplier": 3.0,
+      "best_paper_rule_in_dev": "last_best",
+      "cost_per_farm_season": {
+        "hindsight": {
+          "crew": 74.0,
+          "cost": 1659429.0
+        },
+        "last_average": {
+          "crew": 63.0,
+          "cost": 1907404.0
+        },
+        "last_best": {
+          "crew": 80.0,
+          "cost": 1851991.0
+        },
+        "last_peak": {
+          "crew": 100.0,
+          "cost": 2109343.0
+        },
+        "spread": {
+          "crew": 82.0,
+          "cost": 1870275.0
+        }
+      },
+      "spread_vs_paper": {
+        "a": "spread",
+        "b": "last_best",
+        "diff": 18284.160585700345,
+        "ci": [
+          -18722.23662388791,
+          60666.94015722797
+        ],
+        "pct": 0.009872704390350885,
+        "seasons": 128,
+        "districts": 23,
+        "seasons_won": 61,
+        "seasons_tied": 17
+      }
+    }
+  ]
+}

@@ -16,5 +16,9 @@ artifacts/results/recruit*/predictions.csv.gz
 artifacts/results/recruit*/*/schedules.csv.gz
 artifacts/results/site_recruit/
 
+# Large and rebuilt by "covercast harvest backtest"; the summaries are kept.
+artifacts/results/harvest/*/crew_weeks.csv.gz
+artifacts/results/harvest/*_no_weather/
+
 # Same page without the document shell, only used for publishing as an Artifact.
 site/body.html

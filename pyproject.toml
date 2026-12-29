@@ -15,12 +15,15 @@ dependencies = [
     "scipy>=1.11",
     "matplotlib>=3.8",
     "tabulate>=0.9",
+    "threadpoolctl>=3.1",
 ]
 
 [project.optional-dependencies]
 # Fetching weather from Open-Meteo (covercast.weather).
 weather = ["certifi>=2024.2"]
-dev = ["pytest>=8.0"]
+# Reading USDA shipment reports (covercast.harvest).
+harvest = ["pypdf>=5.0", "certifi>=2024.2"]
+dev = ["pytest>=8.0", "pypdf>=5.0"]
 
 [project.scripts]
 covercast = "covercast.cli:main"
