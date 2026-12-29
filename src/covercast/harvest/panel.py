@@ -1,0 +1,98 @@
+"""Weekly volumes by crop and district, as they were known on each report date."""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+
+import numpy as np
+import pandas as pd
+
+# Picked by hand and shipped within days, so shipments follow picking. Crops
+# that are stored, held on the tree or mostly machine-picked are left out:
+# their shipments say when they were sold, not when anyone harvested them.
+HAND_PICKED = (
+    "STRAWBERRIES", "RASPBERRIES", "BLACKBERRIES", "BLUEBERRIES",
+    "CHERRIES", "PEACHES", "NECTARINES", "PLUMS", "APRICOTS",
+    "CANTALOUPES", "HONEYDEWS", "WATERMELONS",
+    "ASPARAGUS", "BROCCOLI", "CABBAGE", "CAULIFLOWER", "CELERY", "GREENS, KALE",
+    "LETTUCE, ICEBERG", "LETTUCE, ROMAINE", "LETTUCE, GREEN LEAF", "LETTUCE, RED LEAF",
+    "CUCUMBERS", "EGGPLANT", "PEPPERS, BELL TYPE",
+    "SQUASH, ZUCCHINI", "SQUASH, YELLOW STRAIGHTNECK",
+    "TOMATOES", "TOMATOES, CHERRY", "TOMATOES, GRAPE TYPE", "TOMATOES, PLUM TYPE",
+)
+FOREIGN = r"IMPORT|CROSSING|MEXICO|CANADA|CHILE|PERU|GUATEMALA|HONDURAS|COSTA RICA|PORTS? OF ENTRY|^UNITED STATES$"
+
+WEEK = pd.Timedelta(days=7)
+
+
+@dataclass
+class Panel:
+    """Volumes for S series over T weeks (Saturdays), in units of 100,000 lb.
+
+    `known(t)` rebuilds the table exactly as it stood after report t: later
+    reports, including later revisions of earlier weeks, are not in it.
+    """
+
+    series: pd.DataFrame  # commodity, district
+    weeks: pd.DatetimeIndex
+    prints: np.ndarray  # (S, T, 3): report t's figure for weeks t, t-1, t-2
+    calls: np.ndarray  # (S, T): USDA outlook as +1 up, -1 down, 0 same, nan none
+    report_dates: np.ndarray  # (T,), NaT where a week has no report
+
+    @property
+    def shape(self) -> tuple[int, int]:
+        return self.prints.shape[:2]
+
+    def known(self, t: int) -> np.ndarray:
+        """(S, t+1) latest figure for each week, using reports up to and including week t."""
+        out = np.full((self.shape[0], t + 1), np.nan)
+        # Oldest print first, so a later report's revision overwrites it.
+        for lag in (0, 1, 2):
+            src = self.prints[:, lag : t + 1, lag]
+            tgt = out[:, : t + 1 - lag]
+            ok = ~np.isnan(src)
+            tgt[ok] = src[ok]
+        return out
+
+    def truth(self) -> np.ndarray:
+        return self.known(self.shape[1] - 1)
+
+
+CALL = {"up": 1.0, "down": -1.0, "same": 0.0, "none": np.nan}
+
+
+def build(rows: pd.DataFrame, crops: tuple[str, ...] = HAND_PICKED) -> Panel:
+    d = rows[rows["commodity"].isin(crops) & (rows["kind"] == "Shipments") & ~rows["district"].str.contains(FOREIGN)].copy()
+    d["call"] = d["outlook"].map(CALL)
+    # Two reports can cover the same week (a correction); keep the later one.
+    latest = d.groupby("week_ending")["report"].transform("max")
+    d = d[d["report"] == latest]
+    # An old and a new crop year can overlap for a few weeks: the crew picks both.
+    # If either is unavailable, so is the total.
+    d["size"] = d[["w0", "w1", "w2"]].sum(axis=1)
+    d = d.sort_values("size", ascending=False)
+    keys = ["commodity", "district", "week_ending", "report"]
+    g = d.groupby(keys, sort=True)
+    agg = g[["w0", "w1", "w2"]].agg(lambda s: s.sum(skipna=False))
+    agg["call"] = g["call"].first()  # the larger crop year's outlook
+    agg = agg.reset_index()
+
+    weeks = pd.date_range(rows["week_ending"].min(), rows["week_ending"].max(), freq=WEEK)
+    if not agg["week_ending"].isin(weeks).all():
+        raise ValueError("a week-ending date is not on the Saturday grid")
+    series = agg[["commodity", "district"]].drop_duplicates().reset_index(drop=True)
+    s = pd.MultiIndex.from_frame(series).get_indexer(pd.MultiIndex.from_frame(agg[["commodity", "district"]]))
+    t = weeks.get_indexer(agg["week_ending"])
+    prints = np.full((len(series), len(weeks), 3), np.nan)
+    calls = np.full((len(series), len(weeks)), np.nan)
+    prints[s, t] = agg[["w0", "w1", "w2"]].to_numpy()
+    calls[s, t] = agg["call"].to_numpy()
+    reports = rows.groupby("week_ending")["report"].max().reindex(weeks).to_numpy()
+    return Panel(series, weeks, prints, calls, reports)
+
+
+def covered(panel: Panel, before: str, min_weeks: int = 60) -> Panel:
+    """Series with enough reported nonzero weeks before a date. Coverage only, never accuracy."""
+    t = int(panel.weeks.searchsorted(pd.Timestamp(before))) - 1
+    keep = (np.nan_to_num(panel.known(t)) > 0).sum(axis=1) >= min_weeks
+    return Panel(panel.series[keep].reset_index(drop=True), panel.weeks, panel.prints[keep], panel.calls[keep], panel.report_dates)
