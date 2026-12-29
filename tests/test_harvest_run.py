@@ -28,7 +28,7 @@ def small_models(monkeypatch):
 def test_all_three_tests_run_and_are_written(panel, tmp_path):
     rng = np.random.default_rng(0)
     w = {k: rng.normal(0, 1, (6, panel.shape[1] + 4)) for k in ("rain", "anom", "heat", "frost")}
-    out = R.run(panel, w, R.TEST, tmp_path)
+    out = R.run(panel, w, R.TEST, tmp_path, workers=2, params={**F.PARAMS, "max_iter": 10})
     assert json.loads((tmp_path / "summary.json").read_text())["series"] == 6
     main = out["crew"][1]
     assert main["under_multiplier"] == 2.0 and main["best_paper_rule_in_dev"] in F.PAPER_RULES

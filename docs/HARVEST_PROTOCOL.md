@@ -67,3 +67,14 @@ Made on 2026-12-29 while the data was still downloading, before any volume was c
 12. With every report in, 246 of the 330 times a district dropped out before 2023 carry a "LAST REPORT" note. Of the 84 without one, 51 were back within six weeks, which leaves 33 unexplained. About 1.3% of development weeks and 1.5% of test weeks have an unknown outcome and are not scored.
 13. Three regions were reworded after 2022 and are joined under one name: "Western and Central New York" became "New York", "Western Arizona" was "Central and Western Arizona" for a season, and the winter desert region (Imperial, Coachella, western Arizona) changed three times. In each case no crop is ever printed under two of the names in the same week. New combined areas such as "South and Central California" cover different ground and are not joined to anything.
 14. USDA changed the layout of the desert entries in December 2024, and the parser now reads both.
+
+## Frozen before the test run
+
+Development results, 2021 and 2022 (72 crop-district pairs). No setting was changed after seeing them.
+
+- Test 1: the best paper rule is the average of "same as last week" and "last year's change". The model cost 19% less, and was cheaper in 24 of 24 months. Replacing everything printed after a report with random numbers changes none of the forecasts.
+- About a third of that saving comes from weeks when the season had ended. A grower can see that coming in their own field, so the test will also report the saving without those weeks (14% in development).
+- Test 2: weather changed the cost by less than 1%, even with perfect knowledge of the coming weeks.
+- Test 3: the best paper rule is the number that would have been cheapest last season. The method did not beat it (0.2% dearer, interval includes zero).
+
+The test period is scored once from the commit that adds this section.
