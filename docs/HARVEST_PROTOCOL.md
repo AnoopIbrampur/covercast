@@ -130,3 +130,11 @@ The period is scored once from the commit that adds this section.
 ### Result
 
 Scored once, from `f5b4759`. In harvest weeks the model cost 20.9% less than `blend` (95% interval 14.3% to 27.3%, 15 of 16 months), which passes. The earlier 21.1% is inside that interval. The rest is in [HARVEST.md](HARVEST.md).
+
+### Corrections after scoring, 2026-12-29
+
+The score did not change. Three things written above were wrong or incomplete.
+
+1. "This way the inference can't create or remove a scored week" is false. No scored outcome is inferred, but a forecast needs 39 known weeks out of 52, and inferred zeros count as known. They are also in the training data. 1,090 of the 3,826 harvest-week forecasts exist only because of an inferred season end. On the other 2,736 the saving is 20.4% (15 of 16 months, interval excludes zero). This check was made after seeing the result.
+2. The feed has four reports the PDF archive lacks, not three, and 528 of the 26,688 figures compared exist only in the feed.
+3. The fresh split now stops at the week ending 2026-12-26, so refreshing the data can't change what was scored. It still reproduces the committed result exactly.

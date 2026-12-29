@@ -30,8 +30,8 @@ def add_parser(sub: argparse._SubParsersAction) -> None:
     p.add_argument("--up-front", type=float, default=3000.0, help="cost per visa worker before any wages")
 
 
-def load_panel(feed: bool = False):
-    """The PDF reports, and with `feed` also the newer ones."""
+def load_panel(feed: bool = False, until: str | None = None):
+    """The PDF reports, and with `feed` also the newer ones, up to the week `until`."""
     import pandas as pd
 
     from .panel import build, covered
@@ -42,6 +42,8 @@ def load_panel(feed: bool = False):
         from .run import LAST_PDF_WEEK
 
         rows = splice(rows, pd.read_csv(FEED, parse_dates=["report", "week_ending"]), LAST_PDF_WEEK)
+    if until:
+        rows = rows[rows["week_ending"] <= until].copy()
     rows["outlook"] = rows["outlook"].fillna("none")
     return covered(build(rows), before="2023-01-01")
 
@@ -78,10 +80,10 @@ def dispatch(args: argparse.Namespace) -> None:
     elif cmd == "backtest":
         import json
 
-        from .run import DEV, FRESH, TEST, run
+        from .run import DEV, FRESH, FRESH_LAST_WEEK, TEST, run
 
         fresh = args.split == "fresh"
-        panel, w = load_panel(feed=fresh), None
+        panel, w = load_panel(feed=fresh, until=FRESH_LAST_WEEK if fresh else None), None
         if not (args.no_weather or fresh):
             from .places import places_for
             from .weather import arrays

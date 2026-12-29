@@ -8,7 +8,7 @@ Can covercast's method, forecast a range and then staff to the point where idle 
 | Does weather help? | No. Not even perfect knowledge of the coming weeks |
 | Does it pick a better number of visa workers, 10 weeks ahead? | Barely. 1% cheaper, and another simple rule did slightly better |
 
-**It held up on new data.** I then tested the same model, unchanged, on 15 months of reports it had never seen. It saved 21% in harvest weeks, the same as before. See "Fresh test" below.
+**It held up on new data.** I then tested the same method and settings on 15 months of reports it had never seen. It saved 21% in harvest weeks, the same as before. See "Fresh test" below.
 
 **The first test period was scored twice.** A review of the first run found two mistakes of mine, so I fixed them and scored again. The numbers for that period are the corrected ones. Both sets are under "The correction" below.
 
@@ -82,9 +82,9 @@ The two weather rows compare with the model without weather. Full output for bot
 
 ## Fresh test: September 2025 to December 2026
 
-Because the first period had been scored twice, I ran one more test on reports that came out after it. The rules were pushed first (`a90b4fb`), then the code and data were frozen (`f5b4759`), and it was scored once. Nothing about the model changed.
+Because the first period had been scored twice, I ran one more test on reports that came out after it. The rules were pushed first (`a90b4fb`), then the code and data were frozen (`f5b4759`), and it was scored once. The method and settings did not change. As before, the model is refit every eight weeks on reports that were already out.
 
-The main number counts only weeks when a district was still harvesting. USDA's data feed leaves out the note that a season is over, so I have to infer it, and counting only harvest weeks keeps that guess out of the result.
+The main number counts only weeks when a district was still harvesting. USDA's data feed leaves out the note that a season is over, so I have to infer it, and counting only harvest weeks means no scored outcome is a guess. The guess still has some say: it helps decide whether a district has enough known history to be forecast, and it feeds the training data. Checked afterwards, 1,090 of the 3,826 forecasts exist only because of it. Without them the saving is 20.4% (95% interval $3,310 to $7,116 a week), so the result does not rest on it.
 
 | wasted cost per farm-week, harvest weeks | 2 weeks | 3 weeks | 4 weeks | all |
 |---|---:|---:|---:|---:|
@@ -95,15 +95,16 @@ The main number counts only weeks when a district was still harvesting. USDA's d
 | USDA's outlook, turned into a number by me | $25,470 | $30,114 | $34,540 | $29,855 |
 
 - **It passes.** The saving is $5,512 a week, or 20.9% (95% interval 14% to 27%). The earlier test gave 21.1%. The model was cheaper in 15 of 16 months and for 44 of 47 crop-district pairs, over 3,826 forecasts.
+- The saving is uneven. In 4 of the 16 months it was under 6%, including one small loss.
 - That is about 11% of the imaginary farm's payroll in those weeks.
 - Counting all weeks, with inferred season ends, the saving is 25%. At 1.5 times the wage for short hours it is 18% in harvest weeks, and at 3 times 25%.
-- Visa workers, as a description only: 1.9% cheaper than the paper rule over 55 seasons, with an interval that includes zero, and level with last season's average. That fits the earlier reading that this part doesn't earn its keep.
+- Visa workers, as a description only: 1.9% cheaper than the paper rule over 55 seasons, with an interval that includes zero, and level with last season's average. The answer moves with the assumed cost of being short: at 1.5 times the wage the interval excludes zero (2.2% cheaper), and at 3 times the method is about 7% cheaper than last season's average. That broadly fits the earlier reading that this part doesn't earn its keep.
 
 Only 47 of the 72 pairs could be scored. Nine have no figures in the period, most of them already gone before it, 13 are too small and 3 have too little recent history. (The first test scored 59.) The test covers one full year, so it says little about unusual years. It is still districts, not farms.
 
 ## The planner
 
-`covercast harvest plan STRAWBERRIES "SANTA MARIA"` gives a crew for each of the four weeks after the data ends and a number of visa workers. **The data ends in September 2025, so today it shows how the tool works. It can't give live advice.**
+`covercast harvest plan STRAWBERRIES "SANTA MARIA"` gives a crew for each of the four weeks after the data ends and a number of visa workers. **It is not connected to the newer data yet. It still stops in September 2025, so it shows how the tool works and can't give live advice.**
 
 Its low-to-high range is meant to hold the outcome 80% of the time. On ten dates across the test period it held 80% of 940 outcomes, but only 60% and 59% on the two November dates, when picking moves from the coast to the desert. The ranges are also wide, typically 50 to 80 workers for a farm that peaks at 100, because one width is used for steady and volatile districts alike.
 

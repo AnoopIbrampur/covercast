@@ -4,10 +4,10 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from covercast.harvest import feed
+from covercast.harvest import cli, feed
 from covercast.harvest import forecast as F
 from covercast.harvest.panel import Panel, build
-from covercast.harvest.run import FRESH, LAST_PDF_WEEK
+from covercast.harvest.run import FRESH, FRESH_LAST_WEEK, LAST_PDF_WEEK
 
 from .harvest_synth import make
 
@@ -65,6 +65,19 @@ def test_splice_takes_each_week_from_one_source():
     both = feed.splice(pdf.drop(columns="closing"), pd.concat([new, new.assign(week_ending=pd.Timestamp("2025-08-30"))]), "2025-08-23")
     assert both["w0"].tolist() == [105, 999] and both["closing"].dtype == bool
     assert pd.Timestamp(FRESH[0]) == pd.Timestamp(LAST_PDF_WEEK) + pd.Timedelta(days=7)
+
+
+def test_newer_reports_cannot_reach_the_scored_period(monkeypatch, tmp_path):
+    new = pd.read_csv(cli.FEED, parse_dates=["report", "week_ending"])
+    last = new[new["week_ending"] == FRESH_LAST_WEEK]
+    later = last.assign(week_ending=last["week_ending"] + pd.Timedelta(days=7), report=last["report"] + pd.Timedelta(days=7), w0=999.0, w1=999.0, w2=999.0)
+    monkeypatch.setattr(cli, "FEED", tmp_path / "feed.csv.gz")
+    new.to_csv(cli.FEED, index=False)
+    before = cli.load_panel(feed=True, until=FRESH_LAST_WEEK)
+    pd.concat([new, later]).to_csv(cli.FEED, index=False)
+    after = cli.load_panel(feed=True, until=FRESH_LAST_WEEK)
+    assert after.weeks[-1] == pd.Timestamp(FRESH_LAST_WEEK) and cli.load_panel(feed=True).weeks[-1] > after.weeks[-1]
+    np.testing.assert_array_equal(before.prints, after.prints)
 
 
 def test_no_key_is_a_clear_error(monkeypatch, tmp_path):

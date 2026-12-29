@@ -18,6 +18,7 @@ DEV = ("2021-01-01", "2023-01-01")  # paper rules and settings are picked here
 TEST = ("2023-01-01", "2030-01-01")
 LAST_PDF_WEEK = "2025-09-20"
 FRESH = ("2025-09-27", "2030-01-01")  # reports nobody had looked at when the model was frozen
+FRESH_LAST_WEEK = "2026-12-26"  # scored once with data up to here; newer reports must not change that result
 WARMUP = "2020-06-01"  # forecasts made from here on, so padding has a past to learn from
 UNDER = (1.5, 2.0, 3.0)
 
