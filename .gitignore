@@ -5,6 +5,9 @@ __pycache__/
 .pytest_cache/
 .DS_Store
 
+# Private keys. Never commit.
+.env
+
 # Kaggle's Recruit data is redistributable only under the competition rules,
 # so it is never committed. Fetch it yourself (see README) into artifacts/raw/.
 artifacts/raw/
