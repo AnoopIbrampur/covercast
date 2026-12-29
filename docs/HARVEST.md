@@ -99,7 +99,7 @@ The main number counts only weeks when a district was still harvesting. USDA's d
 - Counting all weeks, with inferred season ends, the saving is 25%. At 1.5 times the wage for short hours it is 18% in harvest weeks, and at 3 times 25%.
 - Visa workers, as a description only: 1.9% cheaper than the paper rule over 55 seasons, with an interval that includes zero, and level with last season's average. That fits the earlier reading that this part doesn't earn its keep.
 
-Only 47 of the 72 pairs could be scored. Nine have no figures in the period, most of them already gone before it, and the rest were too small, had too little recent history or were not in season. The test covers one full year, so it says little about unusual years. It is still districts, not farms.
+Only 47 of the 72 pairs could be scored. Nine have no figures in the period, most of them already gone before it, 13 are too small and 3 have too little recent history. (The first test scored 59.) The test covers one full year, so it says little about unusual years. It is still districts, not farms.
 
 ## The planner
 
