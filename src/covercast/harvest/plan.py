@@ -1,0 +1,73 @@
+"""Advice for one farm: crew for the coming weeks, and how many visa workers to contract."""
+
+from __future__ import annotations
+
+import numpy as np
+import pandas as pd
+
+from . import forecast as F
+from . import season as S
+from .crew import CrewCosts, best_padding
+from .panel import Panel
+
+
+def find(panel: Panel, crop: str, district: str) -> int:
+    s = panel.series
+    hit = s[s["commodity"].str.contains(crop, case=False, regex=False) & s["district"].str.contains(district, case=False, regex=False)]
+    if len(hit) != 1:
+        known = "\n".join(f"  {c} | {d}" for c, d in (hit if len(hit) else s).itertuples(index=False))
+        raise SystemExit(f"{len(hit)} matches for {crop!r} in {district!r}. Choose from:\n{known}")
+    return int(hit.index[0])
+
+
+def crew_plan(panel: Panel, s: int, peak_crew: float, costs: CrewCosts, t: int | None = None) -> pd.DataFrame:
+    """Crew for each of the next four weeks, with the range that held the outcome 80% of the time so far."""
+    t = panel.shape[1] - 1 if t is None else t
+    f = F.dataset(panel)
+    settled = f[(f["t"] + f["h"] + F.SETTLE <= t) & f["y"].notna()]
+    now = f[(f["t"] == t) & (f["s"] == s)].copy()
+    if now.empty:
+        raise SystemExit("No current volume for this crop and district, so there is nothing to project from.")
+    costs = CrewCosts(costs.wage, costs.hours, costs.under_multiplier, peak_crew)
+    # Range and padding come from forecasts of the last year made by a model that had not seen it.
+    recent = settled["t"] >= t - F.YEAR
+    held = settled[recent]
+    older = settled[settled["t"] + settled["h"] + F.SETTLE <= t - F.YEAR]
+    rows = []
+    level = {q: (F.fit(older, F.FEATURES, q), F.fit(settled, F.FEATURES, q)) for q in (0.5, costs.critical_ratio)}
+    for h in F.HORIZONS:
+        hh, nn = held[held["h"] == h], now[now["h"] == h]
+        old, new = level[costs.critical_ratio]
+        k = best_padding(F.crew_from_growth(hh, old.predict(hh[F.FEATURES]), costs), F.needed(hh, costs), costs)
+        old_mid, new_mid = level[0.5]
+        err = hh["y"].to_numpy() - old_mid.predict(hh[F.FEATURES])
+        lo, hi = (F.crew_from_growth(nn, new_mid.predict(nn[F.FEATURES]) + np.quantile(err, q), costs)[0] for q in (0.1, 0.9))
+        crew = k * F.crew_from_growth(nn, new.predict(nn[F.FEATURES]), costs)[0]
+        rows.append((panel.weeks[t] + pd.Timedelta(weeks=h), round(crew), round(lo), round(hi)))
+    return pd.DataFrame(rows, columns=["week_ending", "crew", "low", "high"])
+
+
+def contract_plan(panel: Panel, s: int, peak_crew: float, costs: S.ContractCosts) -> dict:
+    """Visa workers for the next season, with what the answer costs against simple rules."""
+    T = panel.shape[1]
+    filled = [S._filled(v) for v in panel.truth()]
+    # The next start date can be up to a year out; act as if the decision fell ten weeks before it.
+    found = next((w for t in range(T - 1, max(T - 54, 0), -1) if (w := S.window(panel.known(t)[s], t))), None)
+    if found is None:
+        raise SystemExit("No clear season for this crop and district.")
+    start, weeks = found
+    while start <= T - 1 + S.LEAD_WEEKS:
+        start += 52
+    seasons = S.past_seasons(filled[s], start, weeks, T - 1)
+    changes = []
+    for other in filled:
+        o = S.past_seasons(other, start, weeks, T - 1)
+        changes += [c for new, old in zip(o, o[1:]) if min(new.max(), old.max()) >= 20 and (c := S.season_change(old, new))]
+    scale = peak_crew / seasons[0].max()
+    past = [x * scale for x in seasons]
+    sc = S.scenarios(past, changes)
+    pick = S.cheapest(sc, costs)
+    average = lambda h: float(S.season_cost(h, sc, costs).mean())  # noqa: E731
+    return {"start": panel.weeks[0] + pd.Timedelta(weeks=start), "weeks": weeks, "seasons": len(seasons), "contract": pick,
+            "cost": average(pick), "last_peak": float(peak_crew), "last_peak_cost": average(peak_crew),
+            "last_average": float(round(past[0].mean())), "last_average_cost": average(round(past[0].mean()))}

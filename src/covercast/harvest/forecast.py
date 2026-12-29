@@ -11,7 +11,7 @@ import numpy as np
 import pandas as pd
 from sklearn.ensemble import HistGradientBoostingRegressor
 
-from .crew import CrewCosts, best_padding, crew_cost
+from .crew import PAD_GRID, CrewCosts, crew_cost
 from .panel import Panel
 
 HORIZONS = (1, 2, 3, 4)
@@ -132,26 +132,26 @@ def needed(f: pd.DataFrame, costs: CrewCosts) -> np.ndarray:
     return costs.peak_crew * f["actual"].to_numpy() / f["peak"].to_numpy()
 
 
-def walk_forward(f: pd.DataFrame, start: str, end: str, costs: CrewCosts, columns: list[str] = FEATURES,
-                 refit_weeks: int = 8, params: dict = PARAMS, model_name: str = "model") -> pd.DataFrame:
+def walk_forward(f: pd.DataFrame, start: str, end: str, costs: CrewCosts, models: dict[str, list[str]] | None = None,
+                 refit_weeks: int = 8, params: dict = PARAMS) -> pd.DataFrame:
     """Growth predictions for every report week in [start, end), each from strictly earlier outcomes.
 
     A row from report r is used at report t only if r + h + SETTLE <= t.
+    `models` maps a name to its input columns.
     """
-    lo, hi = pd.Timestamp(start), pd.Timestamp(end)
-    out = []
-    ts = np.sort(f.loc[(f["date"] >= lo) & (f["date"] < hi), "t"].unique())
-    model, fitted = None, None
+    models = {"model": FEATURES} if models is None else models
     due = f["t"] + f["h"] + SETTLE
-    for t in ts:
-        now = f[f["t"] == t]
-        past = f[(due <= t) & f["y"].notna()]
-        if model is None or t - fitted >= refit_weeks:
-            model, fitted = fit(past, columns, costs.critical_ratio, params), t
-        p = paper_rules(now, past)
-        p[model_name] = model.predict(now[columns])
-        out.append(pd.concat([now, p], axis=1))
-    return pd.concat(out, ignore_index=True)
+    target = f[(f["date"] >= pd.Timestamp(start)) & (f["date"] < pd.Timestamp(end))]
+    ts = np.sort(target["t"].unique())
+    paper = [paper_rules(target[target["t"] == t], f[(due <= t) & f["y"].notna()]) for t in ts]
+    out = pd.concat([target, pd.concat(paper)], axis=1)
+    first = ts[0]
+    for block, rows in target.groupby((target["t"] - first) // refit_weeks):
+        # One fit serves the reports of the next few weeks, so it may only use what the first of them knew.
+        past = f[(due <= rows["t"].min()) & f["y"].notna()]
+        for name, columns in models.items():
+            out.loc[rows.index, name] = fit(past, columns, costs.critical_ratio, params).predict(rows[columns])
+    return out.reset_index(drop=True)
 
 
 def score(pred: pd.DataFrame, methods: list[str], start: str, costs: CrewCosts, lookback: int = 104) -> pd.DataFrame:
@@ -161,24 +161,26 @@ def score(pred: pd.DataFrame, methods: list[str], start: str, costs: CrewCosts, 
     on outcomes already known by then.
     """
     d = pred[pred["h"].isin(SCORED) & pred["actual"].notna()].copy()
+    d = d.sort_values(["h", "t"], kind="stable").reset_index(drop=True)
     need = needed(d, costs)
-    crews = {m: crew_from_growth(d, d[m], costs) for m in methods}
-    t, h, due = d["t"].to_numpy(), d["h"].to_numpy(), (d["t"] + d["h"] + SETTLE).to_numpy()
-    test = np.unique(t[(d["date"] >= pd.Timestamp(start)).to_numpy()])
-    rows = []
-    for hh in SCORED:
-        for i, tt in enumerate(test):
-            now = (t == tt) & (h == hh)
-            if not now.any():
-                continue
-            past = (h == hh) & (due <= tt) & (t >= tt - lookback)
-            for m in methods:
-                k = best_padding(crews[m][past], need[past], costs) if past.sum() >= 50 else 1.0
-                rows.append(pd.DataFrame({"s": d["s"].to_numpy()[now], "t": tt, "h": hh, "method": m, "crew": k * crews[m][now],
-                                          "need": need[now], "cost": crew_cost(k * crews[m][now], need[now], costs)}))
-    r = pd.concat(rows, ignore_index=True)
-    r["date"] = r["t"].map(dict(zip(d["t"], d["date"])))
-    return r
+    first_test = d.loc[d["date"] >= pd.Timestamp(start), "t"].min()
+    parts = []
+    for m in methods:
+        crew = crew_from_growth(d, d[m], costs)
+        # Cost of every row at every padding, summed over a sliding window of settled past reports.
+        table = crew_cost(crew[:, None] * PAD_GRID[None], need[:, None], costs)
+        k = np.ones(len(d))
+        for hh in SCORED:
+            i = np.flatnonzero(d["h"].to_numpy() == hh)
+            t = d["t"].to_numpy()[i]
+            total = np.vstack([np.zeros(len(PAD_GRID)), np.cumsum(table[i], axis=0)])
+            lo = np.searchsorted(t, t - lookback, side="left")
+            hi = np.searchsorted(t, t - hh - SETTLE, side="right")
+            best = PAD_GRID[np.argmin(total[hi] - total[np.minimum(lo, hi)], axis=1)]
+            k[i] = np.where(hi - lo >= 50, best, 1.0)
+        parts.append(pd.DataFrame({"s": d["s"], "t": d["t"], "h": d["h"], "date": d["date"], "method": m, "crew": k * crew,
+                                   "need": need, "cost": crew_cost(k * crew, need, costs)})[d["t"] >= first_test])
+    return pd.concat(parts, ignore_index=True)
 
 
 def compare(scored: pd.DataFrame, a: str, b: str, n_boot: int = 4000, seed: int = 0) -> dict:

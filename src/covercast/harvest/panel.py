@@ -20,7 +20,7 @@ HAND_PICKED = (
     "SQUASH, ZUCCHINI", "SQUASH, YELLOW STRAIGHTNECK",
     "TOMATOES", "TOMATOES, CHERRY", "TOMATOES, GRAPE TYPE", "TOMATOES, PLUM TYPE",
 )
-FOREIGN = r"IMPORT|CROSSING|MEXICO|MX |CANADA|CHILE|PERU|GUATEMALA|HONDURAS|COSTA RICA|PORTS? OF ENTRY|^UNITED STATES$"
+FOREIGN = r"IMPORT|CROSSING|MEXICO|MX |CANADA|CHILE|PERU|GUATEMALA|HONDURAS|COSTA RICA|PORTS? OF ENTRY|^UNITED STATES$|VARIOUS US"
 
 WEEK = pd.Timedelta(days=7)
 
@@ -62,6 +62,9 @@ CALL = {"up": 1.0, "down": -1.0, "same": 0.0, "none": np.nan}
 
 
 def build(rows: pd.DataFrame, crops: tuple[str, ...] = HAND_PICKED) -> Panel:
+    from .places import crop, district
+
+    rows = rows.assign(commodity=rows["commodity"].map(crop), district=rows["district"].map(district))
     d = rows[rows["commodity"].isin(crops)].copy()
     # "SOUTHERN CALIFORNIA AND MEXICO CROSSINGS..." with separate shipment and
     # crossing figures: the shipments are the US part, so keep those.

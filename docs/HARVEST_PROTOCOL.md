@@ -51,4 +51,9 @@ All three tests, whichever way they go, including the cost settings where the an
 
 ## Changes
 
-None yet.
+Made on 2026-12-29 while the data was still downloading, before any volume was compared with any forecast:
+
+1. Data starts in February 2019, not December 2018. The first ten or so reports use an older hand-typed layout that would need a second parser.
+2. A district is only scored while its busiest week of the past year is at least 20 units (2 million lb). Volumes are printed as whole units, so below that the rounding alone is more than 5% of the crew.
+3. An outcome counts as known for training and padding only two weeks after it is first printed, when USDA's last revision is out.
+4. "Federal fees alone above $2,000" should read "can exceed $2,000" per worker. The $3,000 total is still my assumption.

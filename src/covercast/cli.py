@@ -40,7 +40,13 @@ def main(argv: list[str] | None = None) -> None:
     st.add_argument("--data-dir", type=Path, default=SYNTH_DIR)
     st.add_argument("--out", type=Path, default=None)
 
+    from .harvest.cli import add_parser, dispatch
+
+    add_parser(sub)
+
     args = ap.parse_args(argv)
+    if args.cmd == "harvest":
+        return dispatch(args)
     if args.cmd == "synth":
         from .synthetic import generate
 
