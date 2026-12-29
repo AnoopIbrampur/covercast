@@ -17,6 +17,7 @@ this date?" must see the first-printed figure, not the revised one.
 from __future__ import annotations
 
 import re
+from concurrent.futures import ProcessPoolExecutor
 from pathlib import Path
 
 import pandas as pd
@@ -35,10 +36,14 @@ _CROP = r"(?:(?P<crop>\d{4}(?:-\d{2,4})?)\s+(?:CROP|SEASON)\s+)?"
 # "Crossings 41-52-37 --- Shipments 12-16-10---", and in the desert
 # "Shipments AZ 32-47-46, CA 4-6-8, Crossings 10-8-8---".
 _NOTE = r"(?:\([^)]*\)\s*)?"
-_ONE = rf"(?:{_KIND})\s*{_NOTE}(?:(?:AZ|CA)\s*)?{_TRIPLE}\s*{_NOTE}"
-_MORE = rf"(?:(?:;|,|-{{2,3}})\s*(?:(?:{_KIND})\s*)?(?:(?:AZ|CA)\s*)?{_TRIPLE}\s*)*"
-_HEAD = re.compile(rf"^(?P<place>[A-Z][A-Z0-9 ,.&'()/\-\n]*?)\s+{_CROP}(?P<series>{_ONE}{_MORE})-{{2,3}}", re.M)
-_SERIES = re.compile(rf"(?:({_KIND})\s*{_NOTE})?(?:(?:AZ|CA)\s*)?({_NUM})\s*-\s*({_NUM})\s*-\s*({_NUM})")
+# From December 2024 the state comes first: "CA Shipments 1-1-1, AZ Shipments 4-7-6".
+# "Very Light" in place of the three figures is a trace and adds nothing.
+_ST = r"(?:(?:AZ|CA)\s+)?"
+_VALUE = rf"(?:{_TRIPLE}|(?:Very\s+)?Light\b)"
+_ONE = rf"{_ST}(?:{_KIND})\s*{_NOTE}{_ST}{_VALUE}\s*{_NOTE}"
+_MORE = rf"(?:(?:;|,|-{{2,3}})\s*\(?{_ST}(?:(?:{_KIND})\s*)?{_ST}{_VALUE}\s*\)?)*"
+_HEAD = re.compile(rf"^(?P<place>[A-Z][A-Z0-9 ,.&'()/\-\u2013\n]*?)\s+{_CROP}(?P<series>{_ONE}{_MORE})-{{2,3}}", re.M)
+_SERIES = re.compile(rf"(?:({_KIND})\s*{_NOTE})?{_ST}({_NUM})\s*-\s*({_NUM})\s*-\s*({_NUM})")
 _LAST = re.compile(r"\b(?:LAST|FINAL)\s*REPORT", re.I)
 _FURNITURE = re.compile(
     r"^(?:NATIONAL SHIPPING POINT TRENDS|Agricultural Marketing Service|Specialty Crops Market News|Page \d+.*FVWTRDS.*|"
@@ -52,7 +57,7 @@ _FOOTNOTE = re.compile(r"Unless otherwise\s+stated,\s+(?:shipments|crossings|imp
 
 # Reports before this were typed in a looser two-column layout with no marked
 # headings. There are about ten of them, too few to be worth a second reader.
-FIRST_REPORT = "2019-02-05"
+FIRST_REPORT = "2019-02-06"
 
 COLUMNS = ["report", "week_ending", "commodity", "district", "crop", "kind", "w2", "w1", "w0", "outlook", "ended"]
 
@@ -152,12 +157,19 @@ def parse_text(text: str, released: str | None = None) -> pd.DataFrame:
     return pd.DataFrame(rows, columns=COLUMNS)
 
 
-def parse_dir(reports: Path) -> tuple[pd.DataFrame, list[str]]:
+def _read_one(path: Path) -> pd.DataFrame | str:
+    try:
+        return parse_text(read_text(path), released=path.stem)
+    except Exception as e:
+        return f"{path.name}: {e}"
+
+
+def parse_dir(reports: Path, workers: int = 4) -> tuple[pd.DataFrame, list[str]]:
     """Every report in a folder, plus the names of any that could not be read."""
-    frames, failed = [], []
-    for path in sorted(p for p in Path(reports).iterdir() if p.suffix.lower() in (".pdf", ".txt") and p.stem >= FIRST_REPORT):
-        try:
-            frames.append(parse_text(read_text(path), released=path.stem))
-        except Exception as e:
-            failed.append(f"{path.name}: {e}")
-    return pd.concat(frames, ignore_index=True), failed
+    paths = sorted(p for p in Path(reports).iterdir() if p.suffix.lower() in (".pdf", ".txt") and p.stem >= FIRST_REPORT)
+    if len(paths) < 20:
+        got = [_read_one(p) for p in paths]
+    else:
+        with ProcessPoolExecutor(workers) as pool:
+            got = list(pool.map(_read_one, paths, chunksize=8))
+    return pd.concat([g for g in got if not isinstance(g, str)], ignore_index=True), [g for g in got if isinstance(g, str)]

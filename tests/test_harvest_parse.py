@@ -124,3 +124,15 @@ def test_last_report_belongs_to_the_entry_it_closes(rows):
     leeks = r[r.commodity == "LEEKS"].set_index("w0")["ended"]
     assert leeks.to_dict() == {2: True, 6: False}
     assert not rows["ended"].any()
+
+
+def test_state_first_layout_and_very_light():
+    text = REPORT.replace("---CABBAGE\n", "---CILANTRO\nIMPERIAL VALLEY CALIFORNIA, WESTERN ARIZONA, MEXICO CROSSINGS THRU CALEXICO AND SAN LU CA Shipments 2-2-\n1, "
+                          "AZ Shipments 13-12*-11; Crossings 10-15*-9--- Movement expected about the same.\n"
+                          "OXNARD DISTRICT CALIFORNIA Shipments AZ 2-5-\n7, CA Very Light, Crossings 2-4-8---Movement expected to increase.\n"
+                          "GUATEMALA IMPORTS \u2013 PORTS OF ENTRY SOUTH FLORIDA Imports 12*-2*-1 --- Movement expected about the same.\n---CABBAGE\n")
+    r = parse_text(text)
+    c = r[r.commodity == "CILANTRO"]
+    assert c["kind"].tolist() == ["Shipments", "Shipments", "Crossings", "Shipments", "Crossings", "Imports"]
+    assert c["w0"].tolist() == [1, 11, 9, 7, 8, 1]
+    assert c["district"].iloc[0].endswith("SAN LU") and c["district"].iloc[3] == "OXNARD DISTRICT CALIFORNIA"

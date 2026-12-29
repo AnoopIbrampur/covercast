@@ -1,8 +1,9 @@
 """District names as one spelling each, and roughly where each district is.
 
 The same district is typed several ways over the years ("SANTA MARIA
-DISTRICT", "SANTA MARIA CALIFORNIA"). Only spellings are merged here. Names
-that describe different areas stay separate, even when they overlap.
+DISTRICT", "SANTA MARIA CALIFORNIA"), and a few regions have been reworded. Those are
+merged here. Names that describe different areas stay separate, even when they
+overlap.
 """
 
 from __future__ import annotations
@@ -20,6 +21,9 @@ ALIASES = {
     "FLORIDA SOUTH": "SOUTH FLORIDA",
     "SOUTHERN NEW JERSEY": "SOUTH NEW JERSEY",
     "SAN ANTONIO-WINTERGARDEN TEXAS": "SAN ANTONIO-WINTER GARDEN-LAREDO TEXAS",
+    # One region, reworded. Its seasons fall under one name or the other, never both.
+    "NEW YORK": "WESTERN AND CENTRAL NEW YORK",
+    "CENTRAL AND WESTERN ARIZONA": "WESTERN ARIZONA",
 }
 CROPS = {"CANTALOUPS": "CANTALOUPES", "GREENS": "GREENS, KALE"}
 
@@ -28,11 +32,19 @@ CROPS = {"CANTALOUPS": "CANTALOUPES", "GREENS": "GREENS, KALE"}
 _STRAY = re.compile(r"^(?:(?:FIRST |LAST |FINAL )?REPORT|DATE CORRECTED) (?=[A-Z])")
 
 
+# The winter desert entry has been reworded three times since 2019, and its long
+# name is cut off at different places. Same region, never two at once.
+_DESERT = re.compile(r"^IMPERIAL.*(?:ARIZONA|\bAZ\b).*(?:MX|MEXICO) CROSSINGS")
+DESERT = "IMPERIAL AND COACHELLA VALLEYS CA WESTERN AZ AND MEXICO CROSSINGS"
+
+
 def district(name: str) -> str:
     s = re.sub(r"[.,]", " ", name.upper())
     s = re.sub(r"\bDISTRICTS?\b", " ", s)
     s = re.sub(r"\s+", " ", s).strip()
     s = _STRAY.sub("", s)
+    if _DESERT.search(s):
+        return DESERT
     return ALIASES.get(s, s)
 
 
