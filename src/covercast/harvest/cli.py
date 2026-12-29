@@ -6,6 +6,7 @@ from pathlib import Path
 from ..config import RESULTS_DIR, ROOT
 
 DATA = ROOT / "data" / "usda_shipping_trends.csv.gz"
+FEED = ROOT / "data" / "usda_shipping_feed.csv.gz"  # reports after the PDF archive ends
 OUT = RESULTS_DIR / "harvest"
 
 
@@ -14,9 +15,11 @@ def add_parser(sub: argparse._SubParsersAction) -> None:
     hs = h.add_subparsers(dest="harvest_cmd", required=True)
     hs.add_parser("fetch", help="download the weekly USDA reports (about an hour, resumable)")
     hs.add_parser("build", help="turn the downloaded reports into data/usda_shipping_trends.csv.gz")
+    hs.add_parser("feed", help="newer reports from USDA's data feed into data/usda_shipping_feed.csv.gz (needs a free key)")
     hs.add_parser("weather", help="download district weather for the weather test")
     b = hs.add_parser("backtest", help="run the tests in docs/HARVEST_PROTOCOL.md")
-    b.add_argument("--split", choices=("dev", "test"), default="dev")
+    b.add_argument("--split", choices=("dev", "test", "fresh"), default="dev",
+                   help="fresh: reports after September 2025, no weather")
     b.add_argument("--no-weather", action="store_true")
     p = hs.add_parser("plan", help="crew advice for one crop and district")
     p.add_argument("crop")
@@ -27,12 +30,18 @@ def add_parser(sub: argparse._SubParsersAction) -> None:
     p.add_argument("--up-front", type=float, default=3000.0, help="cost per visa worker before any wages")
 
 
-def load_panel():
+def load_panel(feed: bool = False):
+    """The PDF reports, and with `feed` also the newer ones."""
     import pandas as pd
 
     from .panel import build, covered
 
     rows = pd.read_csv(DATA, parse_dates=["report", "week_ending"], keep_default_na=True)
+    if feed:
+        from .feed import splice
+        from .run import LAST_PDF_WEEK
+
+        rows = splice(rows, pd.read_csv(FEED, parse_dates=["report", "week_ending"]), LAST_PDF_WEEK)
     rows["outlook"] = rows["outlook"].fillna("none")
     return covered(build(rows), before="2023-01-01")
 
@@ -53,6 +62,14 @@ def dispatch(args: argparse.Namespace) -> None:
         print(f"{rows['week_ending'].nunique()} weeks, {len(rows):,} rows -> {DATA.relative_to(ROOT)}")
         for line in failed:
             print("could not read", line)
+    elif cmd == "feed":
+        from .feed import fetch, read_dir
+        from .run import LAST_PDF_WEEK
+
+        rows = read_dir(fetch())
+        rows = rows[rows["week_ending"] > LAST_PDF_WEEK]
+        rows.to_csv(FEED, index=False)
+        print(f"{rows['week_ending'].nunique()} weeks after {LAST_PDF_WEEK}, {len(rows):,} rows -> {FEED.relative_to(ROOT)}")
     elif cmd == "weather":
         from .places import places_for
         from .weather import fetch as fetch_weather
@@ -61,16 +78,17 @@ def dispatch(args: argparse.Namespace) -> None:
     elif cmd == "backtest":
         import json
 
-        from .run import DEV, TEST, run
+        from .run import DEV, FRESH, TEST, run
 
-        panel, w = load_panel(), None
-        if not args.no_weather:
+        fresh = args.split == "fresh"
+        panel, w = load_panel(feed=fresh), None
+        if not (args.no_weather or fresh):
             from .places import places_for
             from .weather import arrays
 
             w = arrays(panel, places_for(panel))
-        out: Path = OUT / (args.split if w is not None else f"{args.split}_no_weather")
-        summary = run(panel, w, DEV if args.split == "dev" else TEST, out)
+        out: Path = OUT / (args.split if fresh or w is not None else f"{args.split}_no_weather")
+        summary = run(panel, w, {"dev": DEV, "test": TEST, "fresh": FRESH}[args.split], out, paper="blend" if fresh else None)
         print(json.dumps(summary, indent=1, default=str))
     elif cmd == "plan":
         import pandas as pd

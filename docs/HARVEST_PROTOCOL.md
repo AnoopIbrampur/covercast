@@ -114,3 +114,15 @@ Written on 2026-12-29, after the results above and before looking at any volume 
 5. Coverage of the new period, looking only at whether a figure is printed: pairs with no entries, and whole seasons of zeros.
 
 **After scoring.** The first scored number is the headline. If I find a mistake later, the correction goes next to it and does not replace it.
+
+### Checks, all done before scoring
+
+1. Over the 72 pairs and the weeks both sources share, 26,688 figures: none are missing from the feed and 21 differ. The feed also has three reports the PDF archive lacks. USDA's up, down or same call agrees 99.6% of the time.
+2. Rehearsal, June 2024 to September 2025: the model saves 24.6% in harvest weeks with the PDFs and 24.8% with the feed. No week that was still being harvested became a zero. The feed gives more zero weeks after a season, which touches only the all-weeks number.
+3. Replacing later reports with noise changed no forecast, and not which forecasts exist (1,456 rows).
+4. The published test reproduces exactly.
+5. Coverage: 66 reports, none missing. 3,826 forecasts in harvest weeks, from 47 pairs in 16 calendar months (September 2025 has one report). Nine of the 72 pairs have no figures at all in the period, most of them already gone before it. No season is all zeros. 55 visa-worker seasons.
+
+Settled while building the loader, with volumes hidden: figures the feed leaves in an entry's text (the winter desert region) are read from there; a trace or unavailable mark is treated as in the PDFs; and a district listed without figures is not "missing" from that report.
+
+The period is scored once from the commit that adds this section.
