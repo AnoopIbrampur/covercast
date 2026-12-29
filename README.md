@@ -101,7 +101,7 @@ Restaurants under 15 covers a day barely need a forecast, since one person cover
 
 The same idea on farms: how many pickers to plan 2 to 4 weeks ahead, tested on 338 weeks of USDA shipping reports from 2019 to 2025. On 2023 to 2025 it wasted 24% less labor cost than the best of four rules you could run on paper, or 21% leaving out the weeks when a season had simply ended. Weather didn't help. Choosing how many visa workers to contract 10 weeks ahead came out only 1% better, which I don't count as a win.
 
-The rules were written down first. I then found two mistakes after scoring, fixed them and scored again, and both sets of numbers are published. These are growing districts, not farms, and no grower has looked at it. Full results: [docs/HARVEST.md](docs/HARVEST.md). Rules and changes: [docs/HARVEST_PROTOCOL.md](docs/HARVEST_PROTOCOL.md).
+The rules were written down first. I then found two mistakes after scoring, fixed them and scored again, and both sets of numbers are published. To settle it, I tested the unchanged model once on 15 months of newer reports, September 2025 to December 2026. It saved 21% in harvest weeks, the same as before. These are growing districts, not farms, and no grower has looked at it. Full results: [docs/HARVEST.md](docs/HARVEST.md). Rules and changes: [docs/HARVEST_PROTOCOL.md](docs/HARVEST_PROTOCOL.md).
 
 ## Two things that went wrong
 
@@ -158,6 +158,7 @@ Harvest crews need no download, the parsed USDA data is in data/:
 ```bash
 .venv/bin/covercast harvest plan STRAWBERRIES "SANTA MARIA" --peak-crew 60
 .venv/bin/covercast harvest backtest --split test --no-weather
+.venv/bin/covercast harvest backtest --split fresh
 ```
 
 The restaurant backtest takes about 10 minutes and the shift replay about 13 on a laptop. Tables go to artifacts/results/. The Kaggle data and anything containing its visitor counts stay out of git.

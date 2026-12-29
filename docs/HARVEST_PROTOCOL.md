@@ -126,3 +126,7 @@ Written on 2026-12-29, after the results above and before looking at any volume 
 Settled while building the loader, with volumes hidden: figures the feed leaves in an entry's text (the winter desert region) are read from there; a trace or unavailable mark is treated as in the PDFs; and a district listed without figures is not "missing" from that report.
 
 The period is scored once from the commit that adds this section.
+
+### Result
+
+Scored once, from `f5b4759`. In harvest weeks the model cost 20.9% less than `blend` (95% interval 14.3% to 27.3%, 15 of 16 months), which passes. The earlier 21.1% is inside that interval. The rest is in [HARVEST.md](HARVEST.md).
