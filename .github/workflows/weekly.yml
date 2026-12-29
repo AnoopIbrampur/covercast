@@ -1,0 +1,111 @@
+name: Weekly USDA update
+
+# Fetches USDA's newest shipping report, rebuilds the farm page and publishes it.
+# USDA publishes on a Tuesday or Wednesday, now and then as late as the next Monday,
+# so this looks every weekday evening and stops when there is nothing new.
+# Needs the repository secret USDA_API_KEY. Without it, nothing is fetched.
+
+on:
+  schedule:
+    - cron: "37 23 * * 1-5"
+  workflow_dispatch:
+    inputs:
+      rehearse:
+        description: Go through every step without changing main
+        type: boolean
+        default: false
+      accept:
+        description: Publish a report even if it looks wrong
+        type: boolean
+        default: false
+
+permissions:
+  contents: write  # commit the new report and page
+  actions: write  # start the Dashboard workflow, which a push from here does not
+
+concurrency:
+  group: weekly-usda
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      GH_TOKEN: ${{ github.token }}
+      OMP_NUM_THREADS: 2
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+          cache: pip
+          cache-dependency-path: |
+            pyproject.toml
+            .github/weekly-constraints.txt
+      - run: pip install -q -e ".[dev,harvest]" -c .github/weekly-constraints.txt
+
+      - name: Ask USDA for a newer report
+        id: feed
+        env:
+          USDA_API_KEY: ${{ secrets.USDA_API_KEY }}
+          ACCEPT: ${{ inputs.accept && '--accept' || '' }}
+          REHEARSE: ${{ inputs.rehearse && 'yes' || '' }}
+        run: |
+          before=$(covercast harvest latest)
+          if [ -n "$USDA_API_KEY" ]; then
+            covercast harvest feed $ACCEPT
+          elif [ -n "$REHEARSE" ]; then
+            echo "::error::The secret USDA_API_KEY is not set, so there is nothing to rehearse."; exit 1
+          else
+            echo "::notice::The secret USDA_API_KEY is not set, so USDA was not asked."
+          fi
+          after=$(covercast harvest latest)
+          echo "week=$after" >> "$GITHUB_OUTPUT"
+          if [ "$after" != "$before" ]; then echo "new=yes" >> "$GITHUB_OUTPUT"; fi
+          echo "Saved up to $before, now $after" | tee -a "$GITHUB_STEP_SUMMARY"
+
+      - name: Build the farm page and test everything
+        if: steps.feed.outputs.new || inputs.rehearse
+        run: |
+          covercast harvest site
+          python -m pytest -q
+
+      - name: Save to main
+        if: steps.feed.outputs.new && !inputs.rehearse
+        env:
+          WEEK: ${{ steps.feed.outputs.week }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add data/usda_shipping_feed.csv.gz site/harvest
+          git commit -m "USDA report for the week ending $WEEK"
+          git pull --rebase origin main
+          git push origin HEAD:main
+
+      - name: Rehearse saving, on a branch that is deleted again
+        if: inputs.rehearse
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add data/usda_shipping_feed.csv.gz site/harvest
+          git commit --allow-empty -m "Rehearsal"
+          git push origin "HEAD:refs/heads/weekly-rehearsal-$GITHUB_RUN_ID"
+          git push origin --delete "weekly-rehearsal-$GITHUB_RUN_ID"
+
+      - name: Publish and check the live page
+        if: steps.feed.outputs.new || inputs.rehearse
+        env:
+          REHEARSE: ${{ inputs.rehearse && 'yes' || '' }}
+        run: bash .github/publish.sh
+
+      - name: Complain if no report has arrived for too long
+        if: ${{ !cancelled() }}
+        run: |
+          week=$(covercast harvest latest)
+          age=$(( ($(date -u +%s) - $(date -u -d "$week" +%s)) / 86400 ))
+          echo "The newest saved week ended $age days ago."
+          if [ "$age" -gt 17 ]; then
+            echo "::error::The newest saved report is for the week ending $week, $age days ago. Check the USDA_API_KEY secret and the runs before this one."; exit 1
+          fi

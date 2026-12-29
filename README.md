@@ -153,7 +153,7 @@ On the real data, accept the competition rules on Kaggle, unzip the CSVs into ar
 .venv/bin/python scripts/weather_experiment.py
 ```
 
-Harvest crews need no download, the parsed USDA data is in data/. To fetch newer reports, run `pip install -e ".[harvest]"`, put a free USDA key in `.env` as `USDA_API_KEY=...`, and run `covercast harvest feed`. `covercast harvest site` then rebuilds the farm page of the demo, which goes live once `data/` and `site/` are committed to main.
+Harvest crews need no download, the parsed USDA data is in data/. To fetch newer reports, run `pip install -e ".[harvest]"`, put a free USDA key in `.env` as `USDA_API_KEY=...`, and run `covercast harvest feed`. `covercast harvest site` then rebuilds the farm page of the demo. On GitHub, a scheduled job does both and publishes the page when USDA has a new report. It needs the key as a repository secret named `USDA_API_KEY`.
 
 ```bash
 .venv/bin/covercast harvest plan STRAWBERRIES OXNARD --peak-crew 60
