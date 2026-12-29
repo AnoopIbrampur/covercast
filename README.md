@@ -4,7 +4,7 @@ Covercast forecasts how many guests a restaurant will have over the next 14 days
 
 I built it to see whether a better forecast changes what a restaurant pays for labor. The short answer is yes, a little, and mostly for reasons that have nothing to do with fancier modeling. The details are below, including the parts that didn't work.
 
-Demo: https://anoopibrampur.github.io/covercast/ (runs on synthetic data, see below)
+Demo: [restaurants](https://anoopibrampur.github.io/covercast/) (runs on synthetic data, see below) and [farms](https://anoopibrampur.github.io/covercast/harvest/) (real USDA data)
 
 ## What is real and what isn't
 
@@ -14,7 +14,7 @@ Real:
 - Every forecast accuracy number in this README is measured on real restaurants, forecasting forward in time.
 
 Not real:
-- The public demo uses a fake restaurant group I generated, because Kaggle's rules don't allow republishing the real data. The page says "synthetic data" on it. The real-data version runs locally.
+- The public restaurant demo uses a fake restaurant group I generated, because Kaggle's rules don't allow republishing the real data. The page says "synthetic data" on it. The real-data version runs locally.
 - The hourly arrival pattern is inferred. The dataset only has daily totals, so I estimated each restaurant's dinner rush from the times its bookings were for, then split each real daily total into hours with random draws. Everything about shifts and hourly staffing rests on that guess.
 - Wages, staff time per cover, and the cost of being short-staffed are my assumptions. Change them and the dollar figures change.
 - The weather is observed weather, not a forecast, because forecasts from 2016 and 2017 aren't archived.
@@ -153,7 +153,7 @@ On the real data, accept the competition rules on Kaggle, unzip the CSVs into ar
 .venv/bin/python scripts/weather_experiment.py
 ```
 
-Harvest crews need no download, the parsed USDA data is in data/. To fetch newer reports, run `pip install -e ".[harvest]"`, put a free USDA key in `.env` as `USDA_API_KEY=...`, and run `covercast harvest feed`.
+Harvest crews need no download, the parsed USDA data is in data/. To fetch newer reports, run `pip install -e ".[harvest]"`, put a free USDA key in `.env` as `USDA_API_KEY=...`, and run `covercast harvest feed`. `covercast harvest site` then rebuilds the farm page of the demo, which goes live once `data/` and `site/` are committed to main.
 
 ```bash
 .venv/bin/covercast harvest plan STRAWBERRIES OXNARD --peak-crew 60
