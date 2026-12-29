@@ -1,0 +1,332 @@
+<title>Covercast Harvest Crews</title>
+<meta name="description" content="How many pickers to plan for the next four weeks, by crop and growing district, from USDA's weekly shipping reports.">
+<style>
+__STYLE__
+/* Farm page */
+#pair { max-width: 24rem; text-overflow: ellipsis; }
+.field { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 0.75rem; margin-top: 0.85rem; font-size: 0.9375rem; letter-spacing: -0.012em; }
+.field input {
+  width: 6rem; font: 600 1rem/1.2 var(--font); font-variant-numeric: tabular-nums; color: var(--label); background: var(--card);
+  border: 1px solid var(--sep); border-radius: 9px; padding: 0.5rem 0.7rem;
+}
+.notice { margin: 0; padding: 0.8rem 1rem; border-radius: var(--radius); background: var(--orange-soft); font-size: 0.9375rem; letter-spacing: -0.012em; }
+.weeks { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0.75rem; }
+.week {
+  display: grid; gap: 0.1rem; justify-items: start; align-content: start; text-align: left; font: inherit; color: inherit; letter-spacing: inherit;
+  background: var(--card); border: 0; border-radius: var(--radius); padding: 0.85rem 1rem; cursor: pointer; box-shadow: inset 0 0 0 2px transparent;
+  transition: transform 0.1s ease-out, box-shadow 0.2s ease; touch-action: manipulation;
+}
+.week:active { transform: scale(0.98); }
+.week[aria-pressed="true"] { box-shadow: inset 0 0 0 2px var(--blue); }
+.week.over { opacity: 0.5; }
+.week .k, .week .d, .tile .k { color: var(--label-2); font-size: 0.8125rem; letter-spacing: -0.004em; }
+.week .v, .tile .v { font-size: 1.75rem; line-height: 1.2; font-weight: 700; letter-spacing: -0.028em; }
+.tiles { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.75rem; }
+.tile { background: var(--fill); border-radius: 11px; padding: 0.8rem 0.9rem; display: grid; gap: 0.1rem; align-content: start; min-height: 6.4rem; }
+.note { margin: 0.75rem 0 0; color: var(--label-2); font-size: 0.875rem; letter-spacing: -0.008em; max-width: 72ch; }
+.pair-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1.25rem; }
+#chart svg { touch-action: pan-y; cursor: crosshair; user-select: none; -webkit-user-select: none; }
+details { margin-top: 0.7rem; font-size: 0.8125rem; }
+summary { cursor: pointer; color: var(--blue); }
+.table { overflow-x: auto; margin-top: 0.5rem; }
+table { border-collapse: collapse; width: 100%; font-size: 0.8125rem; }
+th, td { text-align: right; padding: 0.35rem 0.5rem; border-top: 1px solid var(--sep); white-space: nowrap; }
+th { color: var(--label-2); font-weight: 500; border-top: 0; }
+th:first-child, td:first-child { text-align: left; padding-left: 0; }
+@media (max-width: 880px) { .pair-grid { grid-template-columns: 1fr; } }
+@media (max-width: 640px) {
+  #pair { max-width: 100%; }
+  .weeks { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .field input { width: 100%; font-size: 1rem; }
+  .tile { padding: 0.7rem; min-height: 7.7rem; }
+  .tile .v { font-size: 1.375rem; }
+  .tile .k { font-size: 0.75rem; }
+  th, td { padding-inline: 0.3rem; }
+  th { white-space: normal; vertical-align: bottom; }
+}
+</style>
+
+<header class="bar" id="bar">
+  <div class="bar-inner">
+    <div class="ident"><b>Covercast</b><nav class="pages" aria-label="Pages"><a href="../">Restaurants</a><a href="./" aria-current="page">Farms</a></nav></div>
+    <div class="controls"><select id="pair" aria-label="Crop and growing district"></select></div>
+  </div>
+</header>
+
+<main class="wrap">
+  <p class="notice" id="stale" role="status" hidden></p>
+
+  <section class="hero">
+    <div class="hero" aria-live="polite">
+      <p class="eyebrow" id="eyebrow"></p>
+      <h1 class="headline" id="headline"></h1>
+      <p class="lede" id="lede"></p>
+    </div>
+    <span class="chip" id="chip"></span>
+    <label class="field" for="peak">Workers you needed in your busiest week of the past year
+      <input id="peak" type="number" inputmode="numeric" min="1" max="5000" step="1">
+    </label>
+  </section>
+
+  <section class="weeks" id="weeks" role="group" aria-label="Crew for the next four weeks"></section>
+
+  <section class="card" id="chart-card">
+    <div class="section-head">
+      <h2 class="title" id="chart-title"></h2>
+      <p class="hint" id="readout" aria-live="off"></p>
+    </div>
+    <div class="chart" id="chart"></div>
+    <div class="legend">
+      <span><i class="sw line" style="background:var(--label)"></i>needed, from USDA's reports</span>
+      <span class="lg-plan"><i class="sw dot" style="background:var(--blue)"></i>crew to plan</span>
+      <span class="lg-plan"><i class="sw" style="background:var(--blue-soft)"></i>likely range</span>
+      <span><i class="sw line" style="background:var(--gray)"></i>a year earlier</span>
+    </div>
+    <details><summary>Show as a table</summary><div class="table" id="table"></div></details>
+  </section>
+
+  <section class="pair-grid">
+    <div class="card">
+      <div class="section-head"><h2 class="title">Visa workers for the next season</h2></div>
+      <p class="hint" id="visa-hint"></p>
+      <div class="tiles" id="visa"></div>
+      <p class="note" id="visa-note"></p>
+    </div>
+    <div class="card">
+      <div class="section-head"><h2 class="title">How it did on new reports</h2></div>
+      <p class="hint" id="tested-hint"></p>
+      <div class="tiles" id="tested"></div>
+      <p class="note" id="tested-note"></p>
+    </div>
+  </section>
+
+  <footer id="foot"></footer>
+</main>
+
+<script type="application/json" id="data">__DATA__</script>
+<script>
+(function () {
+  "use strict";
+  const D = JSON.parse(document.getElementById("data").textContent), M = D.meta, P = D.pairs;
+  const $ = (id) => document.getElementById(id), NS = "http://www.w3.org/2000/svg", DAY = 864e5, SHOWN = 8;
+
+  // ---- Helpers -----------------------------------------------------------------
+  const el = (tag, attrs, parent) => { const e = document.createElementNS(NS, tag); for (const k in attrs) e.setAttribute(k, attrs[k]); if (parent) parent.appendChild(e); return e; };
+  const node = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
+  const css = (v) => getComputedStyle(document.documentElement).getPropertyValue(v).trim();
+  const noon = (iso) => new Date(iso + "T12:00:00");
+  const long = (d, year) => d.toLocaleDateString("en-US", { month: "long", day: "numeric", ...(year ? { year: "numeric" } : {}) });
+  const short = (d) => d.toLocaleDateString("en-US", { month: "short", day: "numeric" });
+  const count = (n) => Math.round(n).toLocaleString("en-US");
+  const money = (v) => (v >= 999500 ? "$" + (v / 1e6).toFixed(2) + " million" : "$" + (Math.round(v / 1000) * 1000).toLocaleString("en-US"));
+  const plain = (text) => text.replace(/\d{4}-\d\d-\d\d/g, (iso) => long(noon(iso), true));
+  function niceAxis(v, ticks) {
+    const raw = Math.max(v, 1) / ticks, p = Math.pow(10, Math.floor(Math.log10(raw)));
+    const step = Math.max(1, [1, 2, 5, 10].map((m) => m * p).find((s) => s >= raw));
+    return { top: Math.ceil(v / step) * step, step };
+  }
+
+  // ---- Time ----------------------------------------------------------------------
+  // The page is only as fresh as its last build, so it checks itself against today's date.
+  const last = noon(M.data_to), now = new Date();
+  const weekEnd = (i) => { const d = new Date(last); d.setDate(d.getDate() + 7 * (i + 1)); return d; };
+  const over = (i) => now - weekEnd(i) > DAY / 2;
+  const expired = over(3), age = (now - last) / DAY;
+
+  // ---- State -----------------------------------------------------------------------
+  const key = (p) => p.crop + "|" + p.place;
+  const plan = (p) => (expired ? null : p.plan);
+  const state = { pair: null, week: [1, 2, 3].find((i) => !over(i)) ?? 3, peak: 100 };
+  try {
+    const s = JSON.parse(localStorage.getItem("covercast-farms") || "{}");
+    if (P.some((p) => key(p) === s.pair)) state.pair = s.pair;
+    if (s.peak >= 1 && s.peak <= 5000) state.peak = Math.round(s.peak);
+  } catch (e) {}
+  // Open on the district shipping the most right now.
+  if (!state.pair) { const some = P.filter(plan); state.pair = key((some.length ? some : P).reduce((a, b) => (b.volume > a.volume ? b : a))); }
+  const save = () => { try { localStorage.setItem("covercast-farms", JSON.stringify({ pair: state.pair, peak: state.peak })); } catch (e) {} };
+  const pair = () => P.find((p) => key(p) === state.pair);
+  const size = () => state.peak / 100;
+
+  for (const [name, has] of [["With a weekly plan now", true], ["No weekly plan right now", false]]) {
+    const og = document.createElement("optgroup"); og.label = name;
+    P.filter((p) => !!plan(p) === has).sort((a, b) => key(a).localeCompare(key(b))).forEach((p) => og.appendChild(new Option(`${p.crop} · ${p.place}`, key(p))));
+    if (og.children.length) $("pair").appendChild(og);
+  }
+
+  // ---- Words and numbers --------------------------------------------------------------
+  function renderHero() {
+    const p = pair(), w = plan(p), k = size();
+    $("eyebrow").textContent = `${p.crop} · ${p.place}`;
+    if (!w) {
+      $("headline").textContent = expired ? "This plan has expired" : "No weekly plan right now";
+      $("lede").textContent = expired
+        ? `All four planned weeks have passed since the last USDA report on this page, for the week ending ${long(last, true)}. Crew numbers come back when the page is updated.`
+        : plain(p.why_not);
+      return;
+    }
+    const x = w[state.week], n = Math.round(x.crew * k), lo = Math.round(x.low * k), hi = Math.round(x.high * k), seen = p.past[p.past.length - 1];
+    $("headline").textContent = `${count(n)} picker${n === 1 ? "" : "s"}`;
+    $("lede").textContent = `To plan for the week ending ${long(weekEnd(state.week))}. The likely range is ${count(lo)} to ${count(hi)}.`
+      + (n > hi || n < lo ? " The plan falls outside it because the two are worked out separately." : "")
+      + (seen == null ? "" : ` The latest report, for the week ending ${long(last)}, works out to ${count(seen * k)}.`)
+      + (over(state.week) ? " That week has already passed." : state.week === 0 ? " This first week was not part of the tests." : "");
+  }
+
+  function renderWeeks() {
+    const w = plan(pair()), k = size();
+    $("weeks").hidden = !w;
+    if (!w) return;
+    $("weeks").replaceChildren(...w.map((x, i) => {
+      const b = node("button", "week" + (over(i) ? " over" : "")); b.type = "button";
+      b.setAttribute("aria-pressed", String(i === state.week));
+      b.append(node("span", "k", "Week ending " + short(weekEnd(i))), node("span", "v", count(x.crew * k)),
+        node("span", "d", `range ${count(x.low * k)} to ${count(x.high * k)}`),
+        node("span", "d", over(i) ? "Already passed" : i === 0 ? "Not tested" : `Forecast ${i + 1} weeks out`));
+      b.addEventListener("click", () => selectWeek(i));
+      return b;
+    }));
+  }
+
+  const tile = (v, ...lines) => { const t = node("div", "tile"); t.append(node("span", "v", v), ...lines.map((x) => node("span", "k", x))); return t; };
+  function renderVisa() {
+    const v = pair().visa, k = size();
+    $("visa").hidden = $("visa-note").hidden = !!v.why_not;
+    if (v.why_not) { $("visa-hint").textContent = plain(v.why_not); return; }
+    const late = (noon(v.start) - now) / DAY < 60;
+    $("visa-hint").textContent = `${v.weeks} weeks from about ${long(noon(v.start), true)}, going by the season that started about ${long(noon(v.last_season), true)}.`
+      + (v.too_soon ? ` The season starting about ${long(noon(v.too_soon), true)} is too close: workers have to be requested about ${M.lead_weeks} weeks ahead.` : "")
+      + (late ? " It is now too late to request workers for that date." : "");
+    $("visa").replaceChildren(...[["Planner", "contract", "cost"], ["Last season's average", "last_average", "last_average_cost"], ["Last season's peak", "last_peak", "last_peak_cost"]]
+      .map(([name, n, c]) => tile(count(v[n] * k), name, money(v[c] * k))));
+    $("visa-note").textContent = "Workers, and what the season's picking is expected to cost. In tests the planner's number did about as well as last season's average, so don't read much into the gap between them. Averaged over every district tested, contracting for the peak cost the most.";
+  }
+
+  function renderTested() {
+    const t = M.tested, pct = (x) => Math.round(x * 100) + "%";
+    $("tested-hint").textContent = `Scored once, on ${t.n.toLocaleString("en-US")} forecasts made two to four weeks ahead, September 2025 to December 2026. Only weeks still being harvested count.`;
+    $("tested").replaceChildren(tile(pct(t.saved), "less wasted than the best paper rule"), tile(`${t.months_won}/${t.months}`, "months it was cheaper"), tile("80%", "of weeks landed in the range"));
+    $("tested-note").textContent = `Wasted labor means paying idle pickers, or paying extra when there are too few. The true saving is likely between ${pct(t.range[0])} and ${pct(t.range[1])}. `
+      + "The range was checked separately, on 21 dates since 2023. It is less reliable in autumn, when picking moves from the coast to the desert: it held 59% to 76% of the time on the four November dates.";
+  }
+
+  // ---- Chart -----------------------------------------------------------------------------
+  // One unit throughout: workers this farm would need. Reported weeks, then the plan, over the same weeks a year earlier.
+  let ch = null, probe = null;
+  function columns() {
+    const p = pair(), w = plan(p), from = w ? p.past.length - SHOWN : 0, k = size(), out = [];
+    const at = (v) => (v == null ? null : v * k);
+    for (let j = from; j < p.past.length; j++) {
+      const d = new Date(last); d.setDate(d.getDate() - 7 * (p.past.length - 1 - j));
+      out.push({ d, need: at(p.past[j]), ago: at(p.year_ago[j]) });
+    }
+    if (w) w.forEach((x, i) => out.push({ d: weekEnd(i), week: i, crew: x.crew * k, low: x.low * k, high: x.high * k, ago: at(p.year_ago[p.past.length + i]) }));
+    return out;
+  }
+  const path = (pts) => { let d = "", pen = false; for (const q of pts) { if (!q) { pen = false; continue; } d += `${pen ? "L" : "M"}${q[0].toFixed(1)},${q[1].toFixed(1)}`; pen = true; } return d; };
+  function buildChart() {
+    const cols = columns(), w = plan(pair()), any = cols.some((c) => c.need != null || c.crew != null);
+    $("chart-card").hidden = !any;
+    document.querySelectorAll(".lg-plan").forEach((e) => { e.hidden = !w; });
+    $("chart-title").textContent = w ? "Workers needed each week" : "Workers needed over the past year";
+    if (!any) { ch = null; return; }
+    const W = Math.max(280, Math.round($("chart").clientWidth || 900)), H = W < 560 ? 230 : 280, L = 40, R = 8, T = 10, B = 28, n = cols.length;
+    const ax = niceAxis(Math.max(...cols.map((c) => Math.max(c.need || 0, c.high || 0, c.crew || 0, c.ago || 0))) * 1.04, 4);
+    const cw = (W - L - R) / n, x = (i) => L + (i + 0.5) * cw, y = (v) => T + (H - T - B) * (1 - v / ax.top);
+    const svg = el("svg", { viewBox: `0 0 ${W} ${H}`, role: "img", "aria-label": `${$("chart-title").textContent}, ${pair().crop}, ${pair().place}. The table below has the numbers.` });
+    for (let v = 0; v <= ax.top + 1e-9; v += ax.step) {
+      el("line", { x1: L, x2: W - R, y1: y(v), y2: y(v), stroke: css("--sep"), "stroke-width": 1 }, svg);
+      el("text", { x: L - 8, y: y(v) + 4, "text-anchor": "end" }, svg).textContent = v.toLocaleString("en-US");
+    }
+    const capsule = w && el("rect", { y: T - 4, width: Math.max(4, cw - 4), height: H - T - 2, rx: Math.min(10, cw / 2 - 2), fill: css("--blue-faint") }, svg);
+    if (w) {
+      // The range opens out from the last reported week.
+      const f = cols.filter((c) => c.week != null), i0 = SHOWN - 1, s = cols[i0].need;
+      const top = f.map((c) => [x(SHOWN + c.week), y(c.high)]), bot = f.map((c) => [x(SHOWN + c.week), y(c.low)]).reverse(), start = s == null ? [] : [[x(i0), y(s)]];
+      el("polygon", { points: start.concat(top, bot).map((q) => q.join(",")).join(" "), fill: css("--blue-soft") }, svg);
+    }
+    const line = (get, attrs) => el("path", { d: path(cols.map((c, i) => (get(c) == null ? null : [x(i), y(get(c))]))), fill: "none", "stroke-linejoin": "round", "stroke-linecap": "round", ...attrs }, svg);
+    line((c) => c.ago, { stroke: css("--gray"), "stroke-width": 1.75, "stroke-dasharray": "4 4" });
+    line((c) => c.need, { stroke: css("--label"), "stroke-width": 2 });
+    line((c) => c.crew, { stroke: css("--blue"), "stroke-width": 2 });
+    cols.forEach((c, i) => {
+      const v = c.crew ?? (w ? c.need : null);
+      if (v != null) el("circle", { cx: x(i), cy: y(v), r: 4.5, fill: css(c.crew == null ? "--label" : "--blue"), stroke: css("--card"), "stroke-width": 2 }, svg);
+    });
+    // Label every week when there is room, else every other one; over a full year, the first week of each month.
+    const step = cw < 44 ? 2 : 1, months = cw < 12 ? 2 : 1;
+    const labels = cols.map((c, i) => {
+      const first = i > 0 && c.d.getMonth() !== cols[i - 1].d.getMonth();
+      if (w ? (n - 1 - i) % step : !(first && c.d.getMonth() % months === 0)) return null;
+      const t = el("text", { x: x(i), y: H - 9, "text-anchor": "middle" }, svg);
+      t.textContent = w ? short(c.d) : c.d.toLocaleDateString("en-US", { month: "short" });
+      return t;
+    });
+    const cross = el("line", { y1: T, y2: H - B, stroke: css("--label-2"), "stroke-width": 1, opacity: 0 }, svg);
+    ch = { svg, cols, L, cw, n, x, capsule, labels, cross };
+    $("chart").replaceChildren(svg);
+    mark();
+  }
+  function mark() {
+    if (!ch) return;
+    if (ch.capsule) ch.capsule.setAttribute("x", ch.L + (SHOWN + state.week) * ch.cw + 2);
+    ch.labels.forEach((t, i) => t && t.classList.toggle("sel", ch.cols[i].week === state.week));
+    ch.cross.setAttribute("opacity", probe == null ? 0 : 1);
+    if (probe == null) { $("readout").textContent = "Move or drag across the chart to read a week."; return; }
+    const c = ch.cols[probe]; ch.cross.setAttribute("x1", ch.x(probe)); ch.cross.setAttribute("x2", ch.x(probe));
+    $("readout").textContent = `Week ending ${short(c.d)}: ` + (c.crew != null ? `plan ${count(c.crew)}, range ${count(c.low)} to ${count(c.high)}` : c.need != null ? `${count(c.need)} needed` : "no figure")
+      + (c.ago != null ? `. A year earlier: ${count(c.ago)}` : "") + ".";
+  }
+  const colAt = (clientX) => { const r = ch.svg.getBoundingClientRect(); return Math.max(0, Math.min(ch.n - 1, Math.floor((clientX - r.left - ch.L) / ch.cw))); };
+  function read(e, press) {
+    if (!ch) return;
+    probe = colAt(e.clientX);
+    const i = ch.cols[probe].week;
+    if (press && i != null && i !== state.week) selectWeek(i); else mark();
+  }
+  $("chart").addEventListener("pointerdown", (e) => { if (e.button > 0) return; read(e, true); });
+  $("chart").addEventListener("pointermove", (e) => read(e, e.buttons > 0 || e.pointerType === "touch"));
+  $("chart").addEventListener("pointerleave", () => { probe = null; mark(); });
+
+  function renderTable() {
+    const w = plan(pair()), t = node("table"), head = node("tr"), body = node("tbody");
+    for (const h of ["Week ending", "Needed", ...(w ? ["Crew to plan", "Range"] : []), "A year earlier"]) { const c = node("th", "", h); c.scope = "col"; head.append(c); }
+    const cell = (v) => node("td", "", v == null ? "–" : count(v));
+    for (const c of columns()) {
+      const r = node("tr"); r.append(node("td", "", c.d.toLocaleDateString("en-US", { month: "short", day: "numeric", ...(w ? {} : { year: "numeric" }) })), cell(c.need));
+      if (w) r.append(cell(c.crew), node("td", "", c.crew == null ? "–" : `${count(c.low)} to ${count(c.high)}`));
+      r.append(cell(c.ago)); body.append(r);
+    }
+    const th = node("thead"); th.append(head); t.append(th, body); $("table").replaceChildren(t);
+  }
+
+  // ---- Wiring --------------------------------------------------------------------------------
+  function selectWeek(i) {
+    state.week = i;
+    [...$("weeks").children].forEach((b, j) => b.setAttribute("aria-pressed", String(j === i)));
+    renderHero(); mark();
+  }
+  function render() { probe = null; renderHero(); renderWeeks(); buildChart(); renderTable(); renderVisa(); }
+  $("pair").value = state.pair; $("peak").value = state.peak;
+  $("pair").addEventListener("change", (e) => { state.pair = e.target.value; save(); render(); });
+  $("peak").addEventListener("input", (e) => { const v = Math.round(+e.target.value); if (v >= 1 && v <= 5000) { state.peak = v; save(); render(); } });
+  $("peak").addEventListener("change", (e) => { e.target.value = state.peak; });
+  const onScroll = () => $("bar").classList.toggle("scrolled", window.scrollY > 4);
+  addEventListener("scroll", onScroll, { passive: true }); onScroll();
+  matchMedia("(prefers-color-scheme: dark)").addEventListener("change", buildChart);
+  let lastW = 0;
+  new ResizeObserver(() => { const w = Math.round($("chart").clientWidth); if (w && Math.abs(w - lastW) > 1) { lastW = w; buildChart(); } }).observe($("chart"));
+
+  $("chip").textContent = `real USDA data, to ${long(last, true)}`;
+  $("stale").hidden = !(age > M.stale_days + 1);
+  $("stale").textContent = `This page has not been updated since USDA's report for the week ending ${long(last, true)}. Check the dates before using these numbers.`;
+  $("foot").append(...[
+    "These are growing districts, not farms. The plan is for a farm whose harvest rises and falls exactly like its district, so your own fields should overrule it. No grower has tried it yet.",
+    `Workers needed come from the volume USDA reports as shipped, measured against the busiest week of the past year. Weeks after a season ends count as zero, and where USDA doesn't say a season is over, I infer it. It assumes the crew can be resized every week. The plan sits above the middle of the forecast because a missing hour is charged at ${M.under_multiplier}× the wage of $${M.wage} and an idle one at 1×. Visa costs assume $${M.up_front.toLocaleString("en-US")} up front per worker. These are assumptions, not measurements.`,
+  ].map((t) => node("span", "", t)));
+  const links = node("span", "", "Method, tests and full results: "), a = node("a", "", "github.com/AnoopIbrampur/covercast");
+  a.href = "https://github.com/AnoopIbrampur/covercast/blob/main/docs/HARVEST.md"; a.target = "_blank"; a.rel = "noopener"; links.append(a); $("foot").append(links);
+
+  renderTested(); render();
+})();
+</script>

@@ -33,20 +33,20 @@ def why_no_crew_plan(panel: Panel, s: int, t: int) -> str:
     return "Too little known history in the past year to plan from."
 
 
-def crew_plan(panel: Panel, s: int, peak_crew: float, costs: CrewCosts, t: int | None = None) -> pd.DataFrame:
-    """Crew for each of the next four weeks, with the range that held the outcome 80% of the time so far."""
+def crew_plans(panel: Panel, costs: CrewCosts, t: int | None = None) -> pd.DataFrame:
+    """Crew for each of the next four weeks, everywhere there is something to project from, before rounding.
+
+    low and high are the range that held the outcome 80% of the time so far.
+    """
     t = panel.shape[1] - 1 if t is None else t
     f = F.dataset(panel)
     settled = f[(f["t"] + f["h"] + F.SETTLE <= t) & f["y"].notna()]
-    now = f[(f["t"] == t) & (f["s"] == s)].copy()
-    if now.empty:
-        raise SystemExit(why_no_crew_plan(panel, s, t))
-    costs = CrewCosts(costs.wage, costs.hours, costs.under_multiplier, peak_crew)
+    now = f[f["t"] == t]
     # Range and padding come from forecasts of the last year made by a model that had not seen it.
     recent = settled["t"] >= t - F.YEAR
     held = settled[recent]
     older = settled[settled["t"] + settled["h"] + F.SETTLE <= t - F.YEAR]
-    rows = []
+    out = []
     level = {q: (F.fit(older, F.FEATURES, q), F.fit(settled, F.FEATURES, q)) for q in (0.5, costs.critical_ratio)}
     for h in F.HORIZONS:
         hh, nn = held[held["h"] == h], now[now["h"] == h]
@@ -54,10 +54,21 @@ def crew_plan(panel: Panel, s: int, peak_crew: float, costs: CrewCosts, t: int |
         k = best_padding(F.crew_from_growth(hh, old.predict(hh[F.FEATURES]), costs), F.needed(hh, costs), costs)
         old_mid, new_mid = level[0.5]
         err = hh["y"].to_numpy() - old_mid.predict(hh[F.FEATURES])
-        lo, hi = (F.crew_from_growth(nn, new_mid.predict(nn[F.FEATURES]) + np.quantile(err, q), costs)[0] for q in (0.1, 0.9))
-        crew = k * F.crew_from_growth(nn, new.predict(nn[F.FEATURES]), costs)[0]
-        rows.append((panel.weeks[t] + pd.Timedelta(weeks=h), round(crew), round(lo), round(hi)))
-    return pd.DataFrame(rows, columns=["week_ending", "crew", "low", "high"])
+        lo, hi = (F.crew_from_growth(nn, new_mid.predict(nn[F.FEATURES]) + np.quantile(err, q), costs) for q in (0.1, 0.9))
+        crew = k * F.crew_from_growth(nn, new.predict(nn[F.FEATURES]), costs)
+        out.append(pd.DataFrame({"s": nn["s"].to_numpy(), "h": h, "week_ending": panel.weeks[t] + pd.Timedelta(weeks=h),
+                                 "crew": crew, "low": lo, "high": hi}))
+    return pd.concat(out, ignore_index=True)
+
+
+def crew_plan(panel: Panel, s: int, peak_crew: float, costs: CrewCosts, t: int | None = None) -> pd.DataFrame:
+    """The same for one district, in whole workers."""
+    t = panel.shape[1] - 1 if t is None else t
+    if s not in set(F.features_at(panel, t).get("s", [])):
+        raise SystemExit(why_no_crew_plan(panel, s, t))
+    plans = crew_plans(panel, CrewCosts(costs.wage, costs.hours, costs.under_multiplier, peak_crew), t)
+    mine = plans[plans["s"] == s].reset_index(drop=True)
+    return mine[["week_ending"]].join(mine[["crew", "low", "high"]].round().astype(int))
 
 
 def contract_plan(panel: Panel, s: int, peak_crew: float, costs: S.ContractCosts) -> dict:
@@ -86,12 +97,14 @@ def contract_plan(panel: Panel, s: int, peak_crew: float, costs: S.ContractCosts
     for other in filled:
         o = S.past_seasons(other, start, weeks, T - 1)
         changes += [c for new, old in zip(o, o[1:]) if min(new.max(), old.max()) >= 20 and (c := S.season_change(old, new))]
-    scale = peak_crew / seasons[0].max()
+    # Worked out for a farm that peaks at 100 and then resized, since every cost grows in step with the farm.
+    scale, size = 100.0 / seasons[0].max(), peak_crew / 100.0
     past = [x * scale for x in seasons]
     sc = S.scenarios(past, changes)
     pick = S.cheapest(sc, costs)
-    average = lambda h: float(S.season_cost(h, sc, costs).mean())  # noqa: E731
+    usual = float(round(past[0].mean()))
+    average = lambda h: size * float(S.season_cost(h, sc, costs).mean())  # noqa: E731
     return {"too_soon": soon, "start": panel.weeks[0] + pd.Timedelta(weeks=start), "weeks": weeks, "seasons": len(seasons),
-            "last_season": panel.weeks[ago], "contract": pick,
-            "cost": average(pick), "last_peak": float(peak_crew), "last_peak_cost": average(peak_crew),
-            "last_average": float(round(past[0].mean())), "last_average_cost": average(round(past[0].mean()))}
+            "last_season": panel.weeks[ago], "contract": size * pick,
+            "cost": average(pick), "last_peak": float(peak_crew), "last_peak_cost": average(100.0),
+            "last_average": size * usual, "last_average_cost": average(usual)}

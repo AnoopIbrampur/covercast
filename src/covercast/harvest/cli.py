@@ -22,6 +22,8 @@ def add_parser(sub: argparse._SubParsersAction) -> None:
     b.add_argument("--split", choices=("dev", "test", "fresh"), default="dev",
                    help="fresh: reports after September 2025, no weather")
     b.add_argument("--no-weather", action="store_true")
+    st = hs.add_parser("site", help="build the farm page of the dashboard from the newest reports")
+    st.add_argument("--out", type=Path, default=ROOT / "site" / "harvest")
     p = hs.add_parser("plan", help="crew advice for one crop and district")
     p.add_argument("crop")
     p.add_argument("district")
@@ -97,6 +99,14 @@ def dispatch(args: argparse.Namespace) -> None:
         out: Path = OUT / (args.split if fresh or w is not None else f"{args.split}_no_weather")
         summary = run(panel, w, {"dev": DEV, "test": TEST, "fresh": FRESH}[args.split], out, paper="blend" if fresh else None)
         print(json.dumps(summary, indent=1, default=str))
+    elif cmd == "site":
+        import json
+
+        from .site import build as build_site
+
+        fresh = json.loads((OUT / "fresh" / "summary.json").read_text())
+        tested = next(c for c in fresh["crew"] if c["under_multiplier"] == 2.0)["model_vs_paper_in_season"]
+        print(f"wrote {build_site(load_panel(feed=True), tested, STALE_DAYS, args.out)}")
     elif cmd == "plan":
         import pandas as pd
 

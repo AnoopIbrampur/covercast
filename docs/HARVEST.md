@@ -112,6 +112,8 @@ The low-to-high range is meant to hold the outcome 80% of the time. On 11 dates 
 
 The plan is for a farm that moves exactly like its district. A grower's own fields should overrule it.
 
+The same plans are on the [farm page](https://anoopibrampur.github.io/covercast/harvest/) of the demo, for any farm size. That page doesn't update itself. After each weekly report, run `covercast harvest feed` and `covercast harvest site`, then commit `data/` and `site/`. If nobody does, it warns after two weeks and stops showing crew numbers once all four planned weeks have passed.
+
 ## What isn't covered
 
 - Reports after September 2025 come from USDA's data feed. The parsed copy is in `data/`, and refreshing it needs a free USDA key.
