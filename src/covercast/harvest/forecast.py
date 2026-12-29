@@ -109,7 +109,7 @@ def paper_rules(f: pd.DataFrame, past: pd.DataFrame) -> pd.DataFrame:
     size = known.assign(call=known["call"].fillna(9)).groupby(["h", "call"])["y"].median()
     idx = pd.MultiIndex.from_arrays([f["h"], f["call"].fillna(9)])
     usda = size.reindex(idx).fillna(0.0).to_numpy()
-    return pd.DataFrame({"last_week": 0.0, "last_year_change": ly, "usda_call": usda, "blend": ly / 2}, index=f.index)
+    return pd.DataFrame({"last_week": 0.0, "last_year_change": ly, "usda_call": usda, "blend": np.log((1 + np.exp(ly)) / 2)}, index=f.index)
 
 
 PARAMS = dict(learning_rate=0.05, max_iter=200, max_leaf_nodes=8, min_samples_leaf=60, l2_regularization=5.0,

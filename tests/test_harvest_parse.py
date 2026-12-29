@@ -115,3 +115,12 @@ def test_a_wrong_header_date_is_outvoted_and_three_way_disagreement_is_refused()
     assert dates(text, "2019-02-26") == (pd.Timestamp("2019-02-26"), pd.Timestamp("2019-02-23"))
     with pytest.raises(ValueError, match="no two dates agree"):
         dates(text, "2019-03-26")
+
+
+def test_last_report_belongs_to_the_entry_it_closes(rows):
+    text = REPORT.replace("---CABBAGE\n", "---LEEKS\nMICHIGAN Shipments 9-5-2---Movement expected to decrease. Prices 9.00.\nLAST REPORT.\n"
+                          "NEW YORK Shipments 4-5-6---Movement expected about the same.\n---CABBAGE\n")
+    r = parse_text(text)
+    leeks = r[r.commodity == "LEEKS"].set_index("w0")["ended"]
+    assert leeks.to_dict() == {2: True, 6: False}
+    assert not rows["ended"].any()

@@ -38,6 +38,7 @@ class Panel:
     prints: np.ndarray  # (S, T, 3): report t's figure for weeks t, t-1, t-2
     calls: np.ndarray  # (S, T): USDA outlook as +1 up, -1 down, 0 same, nan none
     report_dates: np.ndarray  # (T,), NaT where a week has no report
+    ended: np.ndarray  # (S, T): report t called this its last report of the season
 
     @property
     def shape(self) -> tuple[int, int]:
@@ -52,6 +53,14 @@ class Panel:
             tgt = out[:, : t + 1 - lag]
             ok = ~np.isnan(src)
             tgt[ok] = src[ok]
+        # After "LAST REPORT" the harvest is over: nothing printed means zero,
+        # until the district is printed again. A district that just vanishes
+        # may have been renamed or regrouped, so its volume stays unknown.
+        printed = ~np.isnan(self.prints[:, : t + 1]).all(axis=2)
+        at = np.where(printed, np.arange(t + 1), -1)
+        latest = np.maximum.accumulate(at, axis=1)
+        over = (latest >= 0) & np.take_along_axis(self.ended[:, : t + 1], np.maximum(latest, 0), axis=1)
+        out[over & ~printed & np.isnan(out)] = 0.0
         return out
 
     def truth(self) -> np.ndarray:
@@ -82,6 +91,7 @@ def build(rows: pd.DataFrame, crops: tuple[str, ...] = HAND_PICKED) -> Panel:
     g = d.groupby(keys, sort=True)
     agg = g[["w0", "w1", "w2"]].agg(lambda s: s.sum(skipna=False))
     agg["call"] = g["call"].first()  # the larger crop year's outlook
+    agg["ended"] = g["ended"].all()  # one crop year ending while another ships is not the end
     agg = agg.reset_index()
 
     weeks = pd.date_range(rows["week_ending"].min(), rows["week_ending"].max(), freq=WEEK)
@@ -92,14 +102,16 @@ def build(rows: pd.DataFrame, crops: tuple[str, ...] = HAND_PICKED) -> Panel:
     t = weeks.get_indexer(agg["week_ending"])
     prints = np.full((len(series), len(weeks), 3), np.nan)
     calls = np.full((len(series), len(weeks)), np.nan)
+    ended = np.zeros((len(series), len(weeks)), bool)
+    ended[s, t] = agg["ended"].to_numpy(bool)
     prints[s, t] = agg[["w0", "w1", "w2"]].to_numpy()
     calls[s, t] = agg["call"].to_numpy()
     reports = rows.groupby("week_ending")["report"].max().reindex(weeks).to_numpy()
-    return Panel(series, weeks, prints, calls, reports)
+    return Panel(series, weeks, prints, calls, reports, ended)
 
 
 def covered(panel: Panel, before: str, min_weeks: int = 60) -> Panel:
     """Series with enough reported nonzero weeks before a date. Coverage only, never accuracy."""
     t = int(panel.weeks.searchsorted(pd.Timestamp(before))) - 1
     keep = (np.nan_to_num(panel.known(t)) > 0).sum(axis=1) >= min_weeks
-    return Panel(panel.series[keep].reset_index(drop=True), panel.weeks, panel.prints[keep], panel.calls[keep], panel.report_dates)
+    return Panel(panel.series[keep].reset_index(drop=True), panel.weeks, panel.prints[keep], panel.calls[keep], panel.report_dates, panel.ended[keep])

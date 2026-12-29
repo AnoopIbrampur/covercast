@@ -39,6 +39,7 @@ _ONE = rf"(?:{_KIND})\s*{_NOTE}(?:(?:AZ|CA)\s*)?{_TRIPLE}\s*{_NOTE}"
 _MORE = rf"(?:(?:;|,|-{{2,3}})\s*(?:(?:{_KIND})\s*)?(?:(?:AZ|CA)\s*)?{_TRIPLE}\s*)*"
 _HEAD = re.compile(rf"^(?P<place>[A-Z][A-Z0-9 ,.&'()/\-\n]*?)\s+{_CROP}(?P<series>{_ONE}{_MORE})-{{2,3}}", re.M)
 _SERIES = re.compile(rf"(?:({_KIND})\s*{_NOTE})?(?:(?:AZ|CA)\s*)?({_NUM})\s*-\s*({_NUM})\s*-\s*({_NUM})")
+_LAST = re.compile(r"\b(?:LAST|FINAL)\s*REPORT", re.I)
 _FURNITURE = re.compile(
     r"^(?:NATIONAL SHIPPING POINT TRENDS|Agricultural Marketing Service|Specialty Crops Market News|Page \d+.*FVWTRDS.*|"
     r"FVWTRDS.*|Email us with accessibility.*|USDA Specialty Crops Market News|1400 Independence.*|Washington, DC.*|"
@@ -53,7 +54,7 @@ _FOOTNOTE = re.compile(r"Unless otherwise\s+stated,\s+(?:shipments|crossings|imp
 # headings. There are about ten of them, too few to be worth a second reader.
 FIRST_REPORT = "2019-02-05"
 
-COLUMNS = ["report", "week_ending", "commodity", "district", "crop", "kind", "w2", "w1", "w0", "outlook"]
+COLUMNS = ["report", "week_ending", "commodity", "district", "crop", "kind", "w2", "w1", "w0", "outlook", "ended"]
 
 
 def read_text(path: Path) -> str:
@@ -139,12 +140,14 @@ def parse_text(text: str, released: str | None = None) -> pd.DataFrame:
         heads = list(_HEAD.finditer(rest))
         for m, nxt in zip(heads, [*heads[1:], None]):
             prose = re.sub(r"\s+", " ", rest[m.end() : nxt.start() if nxt else None])
+            # "LAST REPORT." closes an entry, but can be read as the start of the next district's name.
+            ended = bool(_LAST.search(f"{prose} {nxt['place'][:16] if nxt else ''}"))
             last = ""
             for kind, *nums in _SERIES.findall(m["series"]):
                 kind = last = kind or last  # "CA 4-6-8" carries on from the kind before it
                 rows.append((
                     report, week, _clean(head), _clean(m["place"]), m["crop"] or "", kind,
-                    *map(_number, nums), outlook(prose),
+                    *map(_number, nums), outlook(prose), ended,
                 ))
     return pd.DataFrame(rows, columns=COLUMNS)
 

@@ -10,9 +10,9 @@ from covercast.harvest.parse import COLUMNS
 
 def rows(entries) -> pd.DataFrame:
     out = []
-    for week, commodity, district, crop, kind, w2, w1, w0, call in entries:
+    for week, commodity, district, crop, kind, w2, w1, w0, call, *last in entries:
         w = pd.Timestamp(week)
-        out.append((w + pd.Timedelta(days=3), w, commodity, district, crop, kind, w2, w1, w0, call))
+        out.append((w + pd.Timedelta(days=3), w, commodity, district, crop, kind, w2, w1, w0, call, bool(last)))
     return pd.DataFrame(out, columns=COLUMNS)
 
 
@@ -77,3 +77,28 @@ def test_us_shipments_are_kept_from_entries_shared_with_mexico():
         ("2025-05-03", "CABBAGE", "PERU IMPORTS - PORTS OF ENTRY MIAMI", "", "Shipments", 1, 1, 1, "up"),
     ]))
     assert p.shape == (1, 1) and p.truth()[0, 0] == 54
+
+
+def test_weeks_after_the_last_report_are_zero_but_a_vanished_district_is_unknown():
+    other = ("CELERY", "OXNARD DISTRICT CALIFORNIA", "", "Shipments", 9, 9, 9, "same")
+    p = build(rows([
+        ("2025-05-03", *STRAW, "2025", "Shipments", 10, 20, 30, "down", True),
+        ("2025-05-03", "BROCCOLI", "SANTA MARIA CALIFORNIA", "", "Shipments", 7, 7, 7, "same"),
+        *[(w, *other) for w in ("2025-05-03", "2025-05-10", "2025-05-17", "2025-05-24")],
+        ("2025-05-24", *STRAW, "2026", "Shipments", np.nan, np.nan, 5, "up"),
+    ]))
+    k = p.truth()
+    name = p.series["commodity"].tolist()
+    assert k[name.index("STRAWBERRIES")].tolist() == [30, 0, 0, 5]
+    assert k[name.index("BROCCOLI")][0] == 7 and np.isnan(k[name.index("BROCCOLI")][1:]).all()
+    # At the time of the last report nothing is filled in ahead.
+    assert p.known(0)[name.index("STRAWBERRIES")].tolist() == [30]
+
+
+def test_one_crop_year_ending_while_another_ships_is_not_the_end():
+    p = build(rows([
+        ("2025-05-03", *STRAW, "2024", "Shipments", 5, 5, 5, "down", True),
+        ("2025-05-03", *STRAW, "2025", "Shipments", 1, 2, 9, "up"),
+        ("2025-05-10", "CELERY", "OXNARD DISTRICT CALIFORNIA", "", "Shipments", 9, 9, 9, "same"),
+    ]))
+    assert not p.ended.any()

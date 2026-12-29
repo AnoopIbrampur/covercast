@@ -71,3 +71,9 @@ def test_scoring_is_paired_and_month_bootstrap_runs(data):
     assert out["ci"][0] <= out["diff"] <= out["ci"][1]
     # Seasons in the made-up data repeat, so a model that knows last year must beat "same as last week".
     assert out["diff"] < 0
+
+
+def test_blend_is_the_average_of_the_two_crews_even_when_last_year_had_ended():
+    f = pd.DataFrame({"h": [2, 2], "call": [0.0, 0.0], "ly_change": [np.log(3.0), -6.0], "y": [0.0, 0.0]})
+    blend = np.exp(F.paper_rules(f, f)["blend"])
+    assert np.allclose(blend, [2.0, 0.5], atol=0.01)
