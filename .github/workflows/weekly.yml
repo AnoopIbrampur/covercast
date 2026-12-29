@@ -94,8 +94,8 @@ jobs:
           git push origin "HEAD:refs/heads/weekly-rehearsal-$GITHUB_RUN_ID"
           git push origin --delete "weekly-rehearsal-$GITHUB_RUN_ID"
 
+      # Runs every time, so a publish that failed is tried again the next evening. Does nothing when the page is up to date.
       - name: Publish and check the live page
-        if: steps.feed.outputs.new || inputs.rehearse
         env:
           REHEARSE: ${{ inputs.rehearse && 'yes' || '' }}
         run: bash .github/publish.sh
