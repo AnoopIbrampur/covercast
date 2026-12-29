@@ -20,6 +20,7 @@ from .panel import Panel
 from .season import LEAD_WEEKS, ContractCosts
 
 TEMPLATE = Path(__file__).with_name("site_template.html")
+MIN_PLANS = 8  # in the two years to December 2026 a report never gave fewer than 15
 
 CROPS = {"GREENS, KALE": "Kale", "PEPPERS, BELL TYPE": "Bell peppers", "SQUASH, ZUCCHINI": "Zucchini"}
 PLACES = {
@@ -91,8 +92,11 @@ def payload(panel: Panel, tested: dict, stale_days: int, crew: CrewCosts = CrewC
 
 
 def build(panel: Panel, tested: dict, stale_days: int, out_dir: Path) -> Path:
+    data = payload(panel, tested, stale_days)
+    if (n := sum(pair["plan"] is not None for pair in data["pairs"])) < MIN_PLANS:
+        raise SystemExit(f"Only {n} districts have a weekly plan, so something is wrong with the data. The page was not built.")
+    text = json.dumps(data, separators=(",", ":"), allow_nan=False)
     out_dir.mkdir(parents=True, exist_ok=True)
-    text = json.dumps(payload(panel, tested, stale_days), separators=(",", ":"), allow_nan=False)
     (out_dir / "data.json").write_text(text)
     (out_dir / "index.html").write_text(page(TEMPLATE, text))
     return out_dir / "index.html"

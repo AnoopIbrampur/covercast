@@ -16,7 +16,9 @@ def add_parser(sub: argparse._SubParsersAction) -> None:
     hs = h.add_subparsers(dest="harvest_cmd", required=True)
     hs.add_parser("fetch", help="download the weekly USDA reports (about an hour, resumable)")
     hs.add_parser("build", help="turn the downloaded reports into data/usda_shipping_trends.csv.gz")
-    hs.add_parser("feed", help="newer reports from USDA's data feed into data/usda_shipping_feed.csv.gz (needs a free key)")
+    fd = hs.add_parser("feed", help="newer reports from USDA's data feed into data/usda_shipping_feed.csv.gz (needs a free key)")
+    fd.add_argument("--accept", action="store_true", help="save the reports even if they look wrong")
+    hs.add_parser("latest", help="print the newest week saved")
     hs.add_parser("weather", help="download district weather for the weather test")
     b = hs.add_parser("backtest", help="run the tests in docs/HARVEST_PROTOCOL.md")
     b.add_argument("--split", choices=("dev", "test", "fresh"), default="dev",
@@ -70,15 +72,25 @@ def dispatch(args: argparse.Namespace) -> None:
     elif cmd == "feed":
         import pandas as pd
 
-        from .feed import fetch, read_dir, refresh
+        from .feed import fetch, problems, read_dir, refresh, settled_week
         from .run import FRESH_LAST_WEEK, LAST_PDF_WEEK
 
-        rows = read_dir(fetch())
+        saved = pd.read_csv(FEED, parse_dates=["report", "week_ending"]) if FEED.exists() else None
+        settled = None if saved is None else settled_week(saved, FRESH_LAST_WEEK)
+        rows = read_dir(fetch(since=settled))
         rows = rows[rows["week_ending"] > LAST_PDF_WEEK]
-        if FEED.exists():
-            rows = refresh(pd.read_csv(FEED, parse_dates=["report", "week_ending"]), rows, FRESH_LAST_WEEK)
+        if saved is not None:
+            rows = refresh(saved, rows, settled)
+            wrong = problems(saved, rows, pd.Timestamp.now())
+            print(*wrong, sep="\n", end="\n" if wrong else "")
+            if wrong and not args.accept:
+                raise SystemExit("Nothing saved. If the report is right, run this again with --accept.")
         rows.to_csv(FEED, index=False, compression={"method": "gzip", "mtime": 1})  # same data, same file
         print(f"{rows['week_ending'].nunique()} weeks after {LAST_PDF_WEEK}, {len(rows):,} rows -> {FEED.relative_to(ROOT)}")
+    elif cmd == "latest":
+        import pandas as pd
+
+        print(pd.read_csv(FEED, usecols=["week_ending"])["week_ending"].max())
     elif cmd == "weather":
         from .places import places_for
         from .weather import fetch as fetch_weather

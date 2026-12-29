@@ -112,7 +112,9 @@ The low-to-high range is meant to hold the outcome 80% of the time. On 11 dates 
 
 The plan is for a farm that moves exactly like its district. A grower's own fields should overrule it.
 
-The same plans are on the [farm page](https://anoopibrampur.github.io/covercast/harvest/) of the demo, for any farm size. That page doesn't update itself. After each weekly report, run `covercast harvest feed` and `covercast harvest site`, then commit `data/` and `site/`. If nobody does, it warns after two weeks and stops showing crew numbers once all four planned weeks have passed.
+The same plans are on the [farm page](https://anoopibrampur.github.io/covercast/harvest/) of the demo, for any farm size. A [scheduled job](../.github/workflows/weekly.yml) looks for a new report every weekday evening, rebuilds the page, runs the tests, commits to main and publishes. It refuses a report that looks broken: far fewer or more entries than the week before, or figures that don't match the ones the previous report gave for the same weeks. The page then keeps the old plan. It checks its own age in any case: it warns after about two weeks and stops showing crew numbers once all four planned weeks have passed.
+
+To publish a report that was refused but is right, start the job by hand with "Publish a report even if it looks wrong". To update by hand instead, run `covercast harvest feed` and `covercast harvest site`, then commit `data/` and `site/`.
 
 ## What isn't covered
 

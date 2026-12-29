@@ -43,7 +43,7 @@ _CLOSING = re.compile(r"finish|decreas|complet|season (?:is )?(?:over|end)", re.
 
 
 def api_key(env_file: Path = ROOT / ".env") -> str:
-    key = os.environ.get("USDA_API_KEY", "")
+    key = os.environ.get("USDA_API_KEY", "").strip()
     if not key and Path(env_file).exists():
         for line in Path(env_file).read_text().splitlines():
             if line.startswith("USDA_API_KEY="):
@@ -76,8 +76,8 @@ def _get(section: str, query: str, key: str, tries: int = 3) -> list[dict]:
     return got["results"]
 
 
-def fetch(out_dir: Path = FEED_DIR, today: pd.Timestamp | None = None) -> Path:
-    """Half a year per file. Finished half-years are not asked for again."""
+def fetch(out_dir: Path = FEED_DIR, today: pd.Timestamp | None = None, since: pd.Timestamp | None = None) -> Path:
+    """Half a year per file. Finished half-years are not asked for again, nor those that ended before `since`."""
     out_dir, key = Path(out_dir), api_key()
     out_dir.mkdir(parents=True, exist_ok=True)
     today = pd.Timestamp.now().normalize() if today is None else today
@@ -86,7 +86,7 @@ def fetch(out_dir: Path = FEED_DIR, today: pd.Timestamp | None = None) -> Path:
             start, end = pd.Timestamp(f"{a}/{year}"), pd.Timestamp(f"{b}/{year}")
             path = out_dir / f"{year}h{half}.json"
             # Late corrections arrive within a few weeks, so a half-year is final a month after it ends.
-            if start > today or (path.exists() and today > end + pd.Timedelta(days=31)):
+            if start > today or (since is not None and end < since) or (path.exists() and today > end + pd.Timedelta(days=31)):
                 continue
             span = f"report_begin_date={a}/{year}:{b}/{year}"
             got = {"header": _get("Report Header", span, key), "details": _get("Report Details", span, key)}
@@ -168,6 +168,46 @@ def splice(pdf: pd.DataFrame, feed: pd.DataFrame, last_pdf_week: pd.Timestamp | 
     return rows.assign(closing=rows["closing"].eq(True))
 
 
+def settled_week(saved: pd.DataFrame, locked: pd.Timestamp | str) -> pd.Timestamp:
+    """The newest saved week that no longer changes. Corrections come within a few weeks, and the scored weeks must never move."""
+    return max(pd.Timestamp(locked), saved["week_ending"].max() - pd.Timedelta(weeks=13))
+
+
 def refresh(saved: pd.DataFrame, new: pd.DataFrame, locked: pd.Timestamp | str) -> pd.DataFrame:
-    """Saved rows up to the `locked` week, new rows after it. USDA can correct an old report, and the scored weeks must not move."""
+    """Saved rows up to the `locked` week, new rows after it."""
     return pd.concat([saved[saved["week_ending"] <= locked], new[new["week_ending"] > locked]], ignore_index=True)
+
+
+def _share_restated(before: pd.DataFrame, after: pd.DataFrame) -> float:
+    """Every report repeats the two weeks before it. The share of last report's middle week that came back about the same."""
+    who = ["commodity", "district", "crop", "kind"]
+    a, b = (x.fillna({"crop": ""}).drop_duplicates(who).set_index(who) for x in (before, after))
+    both = pd.concat([a["w1"], b["w2"]], axis=1, keys=["then", "now"], join="inner").dropna()
+    return float(((both["then"] - both["now"]).abs() <= 0.1 * both["then"].clip(lower=5)).mean()) if len(both) else 0.0
+
+
+def problems(saved: pd.DataFrame, new: pd.DataFrame, today: pd.Timestamp) -> list[str]:
+    """Reasons not to trust an update, in words. Empty when it looks like every other week.
+
+    Over the 65 week-to-week steps to December 2026, rows and figures stayed within
+    0.92 to 1.09 of the week before, and at least 89% of figures came back the same.
+    Volume is not checked, because real weeks have swung from 0.58 to 1.53.
+    """
+    had, has = set(saved["week_ending"]), set(new["week_ending"])
+    found = [f"The week ending {w.date()} has disappeared." for w in sorted(had - has)]
+    weeks = sorted(has)
+    for week in sorted(has - had):
+        name = f"The week ending {week.date()}"
+        if week.day_of_week != 5 or week > today:
+            found.append(f"{name} is not a Saturday that has passed.")
+            continue
+        if week < max(had):
+            continue  # a report that turned up late, between weeks already saved
+        last = weeks[weeks.index(week) - 1]
+        a, b = new[new["week_ending"] == last], new[new["week_ending"] == week]
+        for what, x, y in (("entries", len(a), len(b)), ("figures", a["w0"].notna().sum(), b["w0"].notna().sum())):
+            if not 0.8 * x <= y <= 1.25 * x:
+                found.append(f"{name} has {y} {what}, against {x} the week before.")
+        if week - last == pd.Timedelta(days=7) and (same := _share_restated(a, b)) < 0.7:
+            found.append(f"{name} repeats only {same:.0%} of the figures in the report before it.")
+    return found
