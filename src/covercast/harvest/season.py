@@ -167,14 +167,14 @@ def decisions(panel: Panel, costs: ContractCosts, min_seasons: int = 2) -> pd.Da
                 "hindsight": cheapest(actual, costs),
             }
             for m, h in crews.items():
-                out.append((s, t, panel.weeks[start], weeks, len(seasons), m, h, float(season_cost(h, actual, costs)[0])))
-    return pd.DataFrame(out, columns=["s", "t", "start", "weeks", "n_seasons", "method", "crew", "cost"])
+                out.append((s, panel.series["district"].iloc[s], t, panel.weeks[start], weeks, len(seasons), m, h, float(season_cost(h, actual, costs)[0])))
+    return pd.DataFrame(out, columns=["s", "district", "t", "start", "weeks", "n_seasons", "method", "crew", "cost"])
 
 
 def compare(d: pd.DataFrame, a: str, b: str, n_boot: int = 4000, seed: int = 0) -> dict:
     """Mean cost of a minus b per farm-season, resampling districts."""
-    w = d.pivot_table(index=["s", "start"], columns="method", values="cost").reset_index()
-    g = pd.DataFrame({"d": w[a] - w[b], "b": w[b], "s": w["s"]}).groupby("s").agg(d=("d", "sum"), b=("b", "sum"), n=("d", "size"))
+    w = d.pivot_table(index=["s", "district", "start"], columns="method", values="cost").reset_index()
+    g = pd.DataFrame({"d": w[a] - w[b], "b": w[b], "district": w["district"]}).groupby("district").agg(d=("d", "sum"), b=("b", "sum"), n=("d", "size"))
     pick = np.random.default_rng(seed).integers(0, len(g), (n_boot, len(g)))
     boot = g["d"].to_numpy()[pick].sum(1) / g["n"].to_numpy()[pick].sum(1)
     lo, hi = np.quantile(boot, [0.025, 0.975])

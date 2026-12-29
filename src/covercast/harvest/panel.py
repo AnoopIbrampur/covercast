@@ -23,6 +23,8 @@ HAND_PICKED = (
 FOREIGN = r"IMPORT|CROSSING|MEXICO|MX |CANADA|CHILE|PERU|GUATEMALA|HONDURAS|COSTA RICA|PORTS? OF ENTRY|^UNITED STATES$|VARIOUS US"
 
 WEEK = pd.Timedelta(days=7)
+YEAR = 52
+LATE = 8  # weeks a season may start behind last year before silence stops meaning zero
 
 
 @dataclass
@@ -53,14 +55,29 @@ class Panel:
             tgt = out[:, : t + 1 - lag]
             ok = ~np.isnan(src)
             tgt[ok] = src[ok]
-        # After "LAST REPORT" the harvest is over: nothing printed means zero,
-        # until the district is printed again. A district that just vanishes
-        # may have been renamed or regrouped, so its volume stays unknown.
+        # After "LAST REPORT" the harvest is over: nothing printed means zero.
+        # That holds until its next season is due, a year after the last one
+        # began. If it then stays silent for more than LATE weeks it may have
+        # been renamed or regrouped, and from the due date on it is unknown, like
+        # a district that vanishes without a note. A year of silence is always unknown.
+        at = np.arange(t + 1)
         printed = ~np.isnan(self.prints[:, : t + 1]).all(axis=2)
-        at = np.where(printed, np.arange(t + 1), -1)
-        latest = np.maximum.accumulate(at, axis=1)
+        latest = np.maximum.accumulate(np.where(printed, at, -1), axis=1)
         over = (latest >= 0) & np.take_along_axis(self.ended[:, : t + 1], np.maximum(latest, 0), axis=1)
-        out[over & ~printed & np.isnan(out)] = 0.0
+        silent = over & ~printed & np.isnan(out)
+        harvest = np.nan_to_num(out) > 0
+        began = harvest.copy()
+        for back in range(1, 5):  # a start means no harvest in the four weeks before
+            began[:, back:] &= ~harvest[:, :-back]
+        due = np.zeros_like(silent)
+        due[:, YEAR:] = began[:, :-YEAR]
+        due |= at - latest >= YEAR
+        since = np.maximum.accumulate(np.where(silent & due, at, -1), axis=1)
+        overdue = silent & (since > latest)
+        first = np.where(overdue & ~np.pad(overdue, ((0, 0), (1, 0)))[:, :-1], at, -1)
+        first = np.maximum.accumulate(first, axis=1)
+        returns = np.minimum.accumulate(np.where(printed, at, np.iinfo(int).max)[:, ::-1], axis=1)[:, ::-1]
+        out[silent & (~overdue | (returns - first <= LATE))] = 0.0
         return out
 
     def truth(self) -> np.ndarray:

@@ -95,6 +95,33 @@ def test_weeks_after_the_last_report_are_zero_but_a_vanished_district_is_unknown
     assert p.known(0)[name.index("STRAWBERRIES")].tolist() == [30]
 
 
+def _one_season_then(*later):
+    """Harvest in weeks 6 to 15, a last report, then whatever `later` prints: (first week, end week, last report?)."""
+    weeks = [str(d.date()) for d in pd.date_range("2023-05-06", periods=80, freq="7D")]
+    place = ("STRAWBERRIES", "OXNARD DISTRICT CALIFORNIA", "", "Shipments")
+    out = [(w, "CELERY", "SANTA MARIA CALIFORNIA", "", "Shipments", 9, 9, 9, "same") for w in weeks]
+    for a, b, last in ((6, 16, True), *later):
+        out += [(weeks[i], *place, np.nan, np.nan, 40, "same", last and i == b - 1) for i in range(a, b)]
+    return build(rows(out))
+
+
+def test_a_district_silent_past_its_next_season_becomes_unknown():
+    k = _one_season_then().truth()[1]
+    assert (k[6:16] == 40).all() and (k[16:58] == 0).all() and np.isnan(k[58:]).all()
+
+
+def test_a_late_start_is_zero_harvest_but_only_once_it_has_come_back():
+    p = _one_season_then((62, 70, False))
+    assert np.isnan(p.known(61)[1, 58:]).all()
+    assert (p.truth()[1, 16:62] == 0).all() and (p.truth()[1, 62:70] == 40).all()
+    assert np.isnan(_one_season_then((70, 75, False)).truth()[1, 58:70]).all()
+
+
+def test_a_season_that_ends_earlier_than_last_year_is_still_over():
+    k = _one_season_then((58, 63, True)).truth()[1]
+    assert (k[58:63] == 40).all() and (k[63:] == 0).all()
+
+
 def test_one_crop_year_ending_while_another_ships_is_not_the_end():
     p = build(rows([
         ("2025-05-03", *STRAW, "2024", "Shipments", 5, 5, 5, "down", True),

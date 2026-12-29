@@ -19,6 +19,7 @@ SCORED = (2, 3, 4)  # week 1 has already started when the report comes out
 YEAR = 52
 # Volumes are printed as whole units of 100,000 lb. Below a 20-unit peak the
 # rounding alone is over 5% of the crew, so those districts are not scored.
+MIN_KNOWN = 39  # of the past 52 weeks
 MIN_PEAK = 20.0
 EPS = 0.5
 # A week's figure is printed three times. The outcome counts as known, for
@@ -51,6 +52,8 @@ def features_at(panel: Panel, t: int) -> pd.DataFrame:
     first_seen = np.where((~np.isnan(k)).any(1), (~np.isnan(k)).argmax(1), t + 1)
     # Once a report says it is the season's last, the next weeks are known to be zero: nothing to forecast.
     ok = (np.nan_to_num(v0) > 0) & (peak >= MIN_PEAK) & (t - first_seen >= YEAR) & ~panel.ended[:, t]
+    # The crew is scaled to the busiest week of the past year, so that year has to be mostly known.
+    ok &= (~np.isnan(window)).sum(axis=1) >= MIN_KNOWN
     if not ok.any():
         return pd.DataFrame()
 

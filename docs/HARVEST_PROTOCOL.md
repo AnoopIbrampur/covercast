@@ -78,3 +78,12 @@ Development results, 2021 and 2022 (72 crop-district pairs). No setting was chan
 - Test 3: the best paper rule is the number that would have been cheapest last season. The method did not beat it (0.2% dearer, interval includes zero).
 
 The test period is scored once from the commit that adds this section.
+
+## Corrections after the test run
+
+The test was scored once from `a0ef5c1`. A review of that run then found two mistakes of mine. Both were fixed from names, dates and coverage before looking at any new score. No feature, setting or paper rule changed. The first run's numbers are kept next to the corrected ones.
+
+1. Weeks after a "LAST REPORT" counted as zero harvest with no end date. A district that finished a season normally and was then regrouped under another name became whole seasons of zero: 9 of the 135 test seasons in test 3 (South Georgia peppers is one). Now the zeros hold until the next season is due, a year after the last one began, with eight weeks' grace for a late start. After that the district is unknown. A weekly forecast is scored only if at least 39 of its past 52 weeks are known, because the crew is scaled to the busiest of them.
+2. The interval for test 3 resampled crop-district pairs, not districts as written above. Crops in one valley move together, so it came out too narrow. It now resamples districts.
+
+A first version of fix 1 had no grace period. It would have dropped 26 real seasons, mostly late ones, so it was replaced before any scoring.
