@@ -29,6 +29,12 @@ VEGETABLES
 ---RADISHES
 SOUTHERN CALIFORNIA AND MEXICO CROSSINGS THROUGH SOUTHERN CALIFORNIA Shipments 2-4-1;
 Crossings 5-6-8--- Movement expected about the same.
+---CELERY
+OXNARD CALIFORNIA AND MEXICO CROSSINGS THROUGH SAN LUIS, ARIZONA Crossings 41-52*-37
+--- Shipments 12-16-10---Movement expected about the same.
+---CABBAGE
+ARIZONA, CALIFORNIA, MX CROSSINGS THROUGH SAN LUIS AZ Shipments AZ 32-
+47-46, CA 4-6-8, Crossings 10-8-8---Movement expected to increase.
 ---TOMATOES, GRAPE TYPE
 FLORIDA Shipments 3-3-3 --- Supplies light.
 """
@@ -74,6 +80,25 @@ def test_outlook(text, call):
     assert outlook(text) == call
 
 
-def test_week_ending_across_a_year_end():
-    assert week_ending("weeks ending December 21, December 28, 2024 and January 4, 2025") == pd.Timestamp("2025-01-04")
-    assert week_ending("weeks ending June 7, 14, and 21, 2025") == pd.Timestamp("2025-06-21")
+@pytest.mark.parametrize("text,day", [
+    ("weeks ending December 21, December 28, 2024, and January 4, 2025, in that order", "2025-01-04"),
+    ("weeks ending June 7, 14, and 21, 2025, in that order", "2025-06-21"),
+    ("weeks ending November 18 and 25, and December 02, 2018 in that order", "2018-12-02"),
+])
+def test_week_ending(text, day):
+    assert week_ending(text) == pd.Timestamp(day)
+
+
+def test_desert_entries_with_several_series(rows):
+    celery = rows[rows.commodity == "CELERY"].set_index("kind")
+    assert celery.loc["Crossings", "w1"] == 52 and celery.loc["Shipments", ["w2", "w1", "w0"]].tolist() == [12, 16, 10]
+    cab = rows[rows.commodity == "CABBAGE"]
+    assert cab["kind"].tolist() == ["Shipments", "Shipments", "Crossings"]
+    assert cab["w1"].tolist() == [47, 6, 8] and set(cab["outlook"]) == {"up"}
+
+
+def test_report_date_falls_back_to_the_archive_when_the_header_is_missing():
+    text = REPORT.replace("TRENDS\nJune 10, 2025", "TRENDS")
+    assert parse_text(text, released="2025-06-11").report.iloc[0] == pd.Timestamp("2025-06-11")
+    with pytest.raises(ValueError):
+        parse_text(text)

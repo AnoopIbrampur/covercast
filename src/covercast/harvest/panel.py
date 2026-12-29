@@ -20,7 +20,7 @@ HAND_PICKED = (
     "SQUASH, ZUCCHINI", "SQUASH, YELLOW STRAIGHTNECK",
     "TOMATOES", "TOMATOES, CHERRY", "TOMATOES, GRAPE TYPE", "TOMATOES, PLUM TYPE",
 )
-FOREIGN = r"IMPORT|CROSSING|MEXICO|CANADA|CHILE|PERU|GUATEMALA|HONDURAS|COSTA RICA|PORTS? OF ENTRY|^UNITED STATES$"
+FOREIGN = r"IMPORT|CROSSING|MEXICO|MX |CANADA|CHILE|PERU|GUATEMALA|HONDURAS|COSTA RICA|PORTS? OF ENTRY|^UNITED STATES$"
 
 WEEK = pd.Timedelta(days=7)
 
@@ -62,7 +62,11 @@ CALL = {"up": 1.0, "down": -1.0, "same": 0.0, "none": np.nan}
 
 
 def build(rows: pd.DataFrame, crops: tuple[str, ...] = HAND_PICKED) -> Panel:
-    d = rows[rows["commodity"].isin(crops) & (rows["kind"] == "Shipments") & ~rows["district"].str.contains(FOREIGN)].copy()
+    d = rows[rows["commodity"].isin(crops)].copy()
+    # "SOUTHERN CALIFORNIA AND MEXICO CROSSINGS..." with separate shipment and
+    # crossing figures: the shipments are the US part, so keep those.
+    mixed = d.groupby(["report", "commodity", "district"])["kind"].transform("nunique") > 1
+    d = d[(d["kind"] == "Shipments") & (mixed | ~d["district"].str.contains(FOREIGN))]
     d["call"] = d["outlook"].map(CALL)
     # Two reports can cover the same week (a correction); keep the later one.
     latest = d.groupby("week_ending")["report"].transform("max")

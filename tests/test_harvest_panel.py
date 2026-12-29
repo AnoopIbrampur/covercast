@@ -66,3 +66,14 @@ def test_crew_cost_and_padding():
     need = rng.uniform(30, 100, 20000)
     noise = np.exp(rng.normal(0, 0.2, need.size))
     assert abs(best_padding(need, need * noise, c) - np.quantile(noise, 2 / 3)) < 0.04
+
+
+def test_us_shipments_are_kept_from_entries_shared_with_mexico():
+    place = "ARIZONA, CALIFORNIA, MX CROSSINGS THROUGH SAN LUIS AZ"
+    p = build(rows([
+        ("2025-05-03", "CABBAGE", place, "", "Shipments", 32, 47, 46, "up"),
+        ("2025-05-03", "CABBAGE", place, "", "Shipments", 4, 6, 8, "up"),
+        ("2025-05-03", "CABBAGE", place, "", "Crossings", 10, 8, 9, "up"),
+        ("2025-05-03", "CABBAGE", "PERU IMPORTS - PORTS OF ENTRY MIAMI", "", "Shipments", 1, 1, 1, "up"),
+    ]))
+    assert p.shape == (1, 1) and p.truth()[0, 0] == 54

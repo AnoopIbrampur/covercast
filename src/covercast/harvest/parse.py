@@ -23,24 +23,22 @@ import pandas as pd
 
 MONTHS = "January|February|March|April|May|June|July|August|September|October|November|December"
 _DATE = re.compile(rf"\b({MONTHS})\s+(\d{{1,2}}),\s+(\d{{4}})")
-_WEEKS = re.compile(
-    rf"weeks?\s+ending\s+({MONTHS})\s+(\d{{1,2}})(?:,\s*(\d{{4}}))?,\s*({MONTHS})?\s*(\d{{1,2}})(?:,\s*(\d{{4}}))?,?\s*"
-    rf"and\s+({MONTHS})?\s*(\d{{1,2}}),?\s+(\d{{4}})",
-    re.I,
-)
+# "weeks ending May 24, May 31, and June 7, 2025, in that order": the last of
+# the three is the newest, and only it is certain to carry its month and year.
+_WEEKS = re.compile(r"weeks?\s+ending(.{10,110}?)(?:,?\s+(?:respectively|in that|in thousand))", re.I)
 # "#" is a trace amount (under 50,000 lb) and "U" is unavailable, which is not zero.
 _NUM = r"(?:<\s*)?\d[\d,]*\s*\*?|#\s*\*?|U\s*\*?"
 _TRIPLE = rf"(?:{_NUM})\s*-\s*(?:{_NUM})\s*-\s*(?:{_NUM})"
 _KIND = "Shipments|Crossings|Imports"
 _CROP = r"(?:(?P<crop>\d{4}(?:-\d{2,4})?)\s+(?:CROP|SEASON)\s+)?"
-# One entry can carry two series: "Shipments 1-4-1; Crossings 1-2-1---".
-_HEAD = re.compile(
-    rf"^(?P<place>[A-Z][A-Z0-9 ,.&'()/\-\n]*?)\s+{_CROP}"
-    rf"(?P<series>(?:{_KIND})\s*(?:\([^)]*\)\s*)?{_TRIPLE}\s*(?:\([^)]*\)\s*)?"
-    rf"(?:;\s*(?:{_KIND})\s*{_TRIPLE}\s*)*)-{{2,3}}",
-    re.M,
-)
-_SERIES = re.compile(rf"({_KIND})\s*(?:\([^)]*\)\s*)?({_NUM})\s*-\s*({_NUM})\s*-\s*({_NUM})")
+# One entry can carry several series: "Shipments 1-4-1; Crossings 1-2-1---",
+# "Crossings 41-52-37 --- Shipments 12-16-10---", and in the desert
+# "Shipments AZ 32-47-46, CA 4-6-8, Crossings 10-8-8---".
+_NOTE = r"(?:\([^)]*\)\s*)?"
+_ONE = rf"(?:{_KIND})\s*{_NOTE}(?:(?:AZ|CA)\s*)?{_TRIPLE}\s*{_NOTE}"
+_MORE = rf"(?:(?:;|,|-{{2,3}})\s*(?:(?:{_KIND})\s*)?(?:(?:AZ|CA)\s*)?{_TRIPLE}\s*)*"
+_HEAD = re.compile(rf"^(?P<place>[A-Z][A-Z0-9 ,.&'()/\-\n]*?)\s+{_CROP}(?P<series>{_ONE}{_MORE})-{{2,3}}", re.M)
+_SERIES = re.compile(rf"(?:({_KIND})\s*{_NOTE})?(?:(?:AZ|CA)\s*)?({_NUM})\s*-\s*({_NUM})\s*-\s*({_NUM})")
 _FURNITURE = re.compile(
     r"^(?:NATIONAL SHIPPING POINT TRENDS|Agricultural Marketing Service|Specialty Crops Market News|Page \d+.*FVWTRDS.*|"
     r"FVWTRDS.*|Email us with accessibility.*|USDA Specialty Crops Market News|1400 Independence.*|Washington, DC.*|"
@@ -50,6 +48,10 @@ _FURNITURE = re.compile(
 # The footnote sits at the foot of a page and the section can carry on after it,
 # so it has to end at its own last sentence, not at the next heading.
 _FOOTNOTE = re.compile(r"Unless otherwise\s+stated,\s+(?:shipments|crossings|imports).*?after-sale\s+adjustments\s+unless\s+otherwise\s+stated\.", re.S | re.I)
+
+# Reports before this were typed in a looser two-column layout with no marked
+# headings. There are about ten of them, too few to be worth a second reader.
+FIRST_REPORT = "2019-02-05"
 
 COLUMNS = ["report", "week_ending", "commodity", "district", "crop", "kind", "w2", "w1", "w0", "outlook"]
 
@@ -80,8 +82,12 @@ def week_ending(text: str) -> pd.Timestamp | None:
     m = _WEEKS.search(re.sub(r"\s+", " ", text))
     if not m:
         return None
-    first, _, _, second, _, _, third, day, year = m.groups()
-    return pd.Timestamp(f"{third or second or first} {day}, {year}")
+    months = re.findall(MONTHS, m[1])
+    years = re.findall(r"\b20\d\d\b", m[1])
+    days = re.findall(r"\b\d{1,2}\b", m[1])
+    if not (months and years and len(days) == 3):
+        return None
+    return pd.Timestamp(f"{months[-1]} {days[-1]}, {years[-1]}")
 
 
 def _clean(s: str) -> str:
@@ -99,12 +105,17 @@ def _number(s: str) -> float:
     return float(s)
 
 
-def parse_text(text: str) -> pd.DataFrame:
-    stamp = _DATE.search(text)
+def parse_text(text: str, released: str | None = None) -> pd.DataFrame:
+    """`released` is the archive's own date, used when the report's header has none that fits."""
     week = week_ending(text)
-    if stamp is None or week is None:
-        raise ValueError("no report date or week-ending line found")
-    report = pd.Timestamp(" ".join(stamp.groups()))
+    if week is None:
+        raise ValueError("no week-ending line found")
+    stamp = re.search(rf"TRENDS\s+{_DATE.pattern[2:]}", text)
+    report = pd.Timestamp(" ".join(stamp.groups())) if stamp else pd.NaT
+    if not pd.Timedelta(0) < report - week <= pd.Timedelta(days=14):
+        if released is None:
+            raise ValueError("no report date found")
+        report = pd.Timestamp(released)
     body = _FOOTNOTE.sub("", _FURNITURE.sub("", text))
     rows = []
     # The commodity heading can be repeated when a section runs onto a new page.
@@ -113,7 +124,9 @@ def parse_text(text: str) -> pd.DataFrame:
         heads = list(_HEAD.finditer(rest))
         for m, nxt in zip(heads, [*heads[1:], None]):
             prose = re.sub(r"\s+", " ", rest[m.end() : nxt.start() if nxt else None])
+            last = ""
             for kind, *nums in _SERIES.findall(m["series"]):
+                kind = last = kind or last  # "CA 4-6-8" carries on from the kind before it
                 rows.append((
                     report, week, _clean(head), _clean(m["place"]), m["crop"] or "", kind,
                     *map(_number, nums), outlook(prose),
@@ -124,9 +137,9 @@ def parse_text(text: str) -> pd.DataFrame:
 def parse_dir(reports: Path) -> tuple[pd.DataFrame, list[str]]:
     """Every report in a folder, plus the names of any that could not be read."""
     frames, failed = [], []
-    for path in sorted(p for p in Path(reports).iterdir() if p.suffix.lower() in (".pdf", ".txt")):
+    for path in sorted(p for p in Path(reports).iterdir() if p.suffix.lower() in (".pdf", ".txt") and p.stem >= FIRST_REPORT):
         try:
-            frames.append(parse_text(read_text(path)))
+            frames.append(parse_text(read_text(path), released=path.stem))
         except Exception as e:
             failed.append(f"{path.name}: {e}")
     return pd.concat(frames, ignore_index=True), failed
