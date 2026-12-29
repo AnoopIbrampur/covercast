@@ -80,6 +80,14 @@ def test_newer_reports_cannot_reach_the_scored_period(monkeypatch, tmp_path):
     np.testing.assert_array_equal(before.prints, after.prints)
 
 
+def test_a_refresh_keeps_the_scored_weeks_as_they_were():
+    old = read(entry())
+    corrected = read(entry(shipments_week1="999"))
+    later = corrected.assign(week_ending=pd.Timestamp("2025-08-30"))
+    got = feed.refresh(old, pd.concat([corrected, later]), "2025-08-23")
+    assert got["w0"].tolist() == [105, 999]
+
+
 def test_no_key_is_a_clear_error(monkeypatch, tmp_path):
     monkeypatch.delenv("USDA_API_KEY", raising=False)
     with pytest.raises(SystemExit, match="USDA_API_KEY"):
