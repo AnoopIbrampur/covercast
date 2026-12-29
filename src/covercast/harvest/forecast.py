@@ -49,6 +49,7 @@ def features_at(panel: Panel, t: int) -> pd.DataFrame:
     window = k[:, max(0, t - YEAR + 1) : t + 1]
     with np.errstate(all="ignore"):
         peak = np.nanmax(np.where(np.isnan(window), -np.inf, window), axis=1)
+    peak = np.where(np.isfinite(peak), peak, np.nan)  # nothing known in the past year
     first_seen = np.where((~np.isnan(k)).any(1), (~np.isnan(k)).argmax(1), t + 1)
     # Once a report says it is the season's last, the next weeks are known to be zero: nothing to forecast.
     ok = (np.nan_to_num(v0) > 0) & (peak >= MIN_PEAK) & (t - first_seen >= YEAR) & ~panel.ended[:, t]

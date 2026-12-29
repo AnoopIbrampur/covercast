@@ -20,6 +20,19 @@ def find(panel: Panel, crop: str, district: str) -> int:
     return int(hit.index[0])
 
 
+def why_no_crew_plan(panel: Panel, s: int, t: int) -> str:
+    """The reason forecast.features_at leaves this district out of report t, in words."""
+    k = panel.known(t)[s]
+    year = k[max(0, t - F.YEAR + 1) :]
+    if not np.nan_to_num(k[t]) > 0:
+        return f"No harvest reported here for the week ending {panel.weeks[t].date()}, so there is nothing to project from."
+    if panel.ended[s, t]:
+        return "USDA has marked this as the season's last report."
+    if np.nanmax(year) < F.MIN_PEAK:
+        return "Too small to plan: USDA rounds to 100,000 lb, which is too coarse for a district this size."
+    return "Too little known history in the past year to plan from."
+
+
 def crew_plan(panel: Panel, s: int, peak_crew: float, costs: CrewCosts, t: int | None = None) -> pd.DataFrame:
     """Crew for each of the next four weeks, with the range that held the outcome 80% of the time so far."""
     t = panel.shape[1] - 1 if t is None else t
@@ -27,7 +40,7 @@ def crew_plan(panel: Panel, s: int, peak_crew: float, costs: CrewCosts, t: int |
     settled = f[(f["t"] + f["h"] + F.SETTLE <= t) & f["y"].notna()]
     now = f[(f["t"] == t) & (f["s"] == s)].copy()
     if now.empty:
-        raise SystemExit("No current volume for this crop and district, so there is nothing to project from.")
+        raise SystemExit(why_no_crew_plan(panel, s, t))
     costs = CrewCosts(costs.wage, costs.hours, costs.under_multiplier, peak_crew)
     # Range and padding come from forecasts of the last year made by a model that had not seen it.
     recent = settled["t"] >= t - F.YEAR
@@ -50,17 +63,25 @@ def crew_plan(panel: Panel, s: int, peak_crew: float, costs: CrewCosts, t: int |
 def contract_plan(panel: Panel, s: int, peak_crew: float, costs: S.ContractCosts) -> dict:
     """Visa workers for the next season, with what the answer costs against simple rules."""
     T = panel.shape[1]
+    printed = np.flatnonzero(~np.isnan(panel.prints[s]).all(axis=1))
+    if printed[-1] < T - F.YEAR:
+        raise SystemExit(f"USDA last reported this crop here for the week ending {panel.weeks[printed[-1]].date()}. "
+                         "It may be listed under another area now, so there is no recent season to plan from.")
     filled = [S._filled(v) for v in panel.truth()]
     # The next start date can be up to a year out; act as if the decision fell ten weeks before it.
     found = next((w for t in range(T - 1, max(T - 54, 0), -1) if (w := S.window(panel.known(t)[s], t))), None)
     if found is None:
-        raise SystemExit("No clear season for this crop and district.")
+        raise SystemExit("No clear season for this crop and district, so no visa-worker number.")
     start, weeks = found
-    while start <= T - 1 + S.LEAD_WEEKS:
+    soon = None  # a season that is coming up, but too close to file for
+    while start < T - 1 + S.LEAD_WEEKS:
+        if start > T - 1:
+            soon = panel.weeks[0] + pd.Timedelta(weeks=start)
         start += 52
     seasons = S.past_seasons(filled[s], start, weeks, T - 1)
     if not seasons:
         raise SystemExit("No complete past season for this crop and district.")
+    ago = next(a for k in range(1, 7) if (a := start - S._year_weeks(k)) + weeks - 1 <= T - 1 and not np.isnan(filled[s][a : a + weeks]).any())
     changes = []
     for other in filled:
         o = S.past_seasons(other, start, weeks, T - 1)
@@ -70,6 +91,7 @@ def contract_plan(panel: Panel, s: int, peak_crew: float, costs: S.ContractCosts
     sc = S.scenarios(past, changes)
     pick = S.cheapest(sc, costs)
     average = lambda h: float(S.season_cost(h, sc, costs).mean())  # noqa: E731
-    return {"start": panel.weeks[0] + pd.Timedelta(weeks=start), "weeks": weeks, "seasons": len(seasons), "contract": pick,
+    return {"too_soon": soon, "start": panel.weeks[0] + pd.Timedelta(weeks=start), "weeks": weeks, "seasons": len(seasons),
+            "last_season": panel.weeks[ago], "contract": pick,
             "cost": average(pick), "last_peak": float(peak_crew), "last_peak_cost": average(peak_crew),
             "last_average": float(round(past[0].mean())), "last_average_cost": average(round(past[0].mean()))}

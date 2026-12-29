@@ -153,10 +153,10 @@ On the real data, accept the competition rules on Kaggle, unzip the CSVs into ar
 .venv/bin/python scripts/weather_experiment.py
 ```
 
-Harvest crews need no download, the parsed USDA data is in data/:
+Harvest crews need no download, the parsed USDA data is in data/. To fetch newer reports, run `pip install -e ".[harvest]"`, put a free USDA key in `.env` as `USDA_API_KEY=...`, and run `covercast harvest feed`.
 
 ```bash
-.venv/bin/covercast harvest plan STRAWBERRIES "SANTA MARIA" --peak-crew 60
+.venv/bin/covercast harvest plan STRAWBERRIES OXNARD --peak-crew 60
 .venv/bin/covercast harvest backtest --split test --no-weather
 .venv/bin/covercast harvest backtest --split fresh
 ```

@@ -104,9 +104,13 @@ Only 47 of the 72 pairs could be scored. Nine have no figures in the period, mos
 
 ## The planner
 
-`covercast harvest plan STRAWBERRIES "SANTA MARIA"` gives a crew for each of the four weeks after the data ends and a number of visa workers. **It is not connected to the newer data yet. It still stops in September 2025, so it shows how the tool works and can't give live advice.**
+`covercast harvest plan STRAWBERRIES "OXNARD"` gives a crew for each of the next four weeks and a number of visa workers for the next season there is still time to file for. It uses the newest reports in `data/`. USDA publishes one a week, and `covercast harvest feed` fetches it. If the data is more than two weeks old, the planner says so.
 
-Its low-to-high range is meant to hold the outcome 80% of the time. On ten dates across the test period it held 80% of 940 outcomes, but only 60% and 59% on the two November dates, when picking moves from the coast to the desert. The ranges are also wide, typically 50 to 80 workers for a farm that peaks at 100, because one width is used for steady and volatile districts alike.
+Of the 72 crop-district pairs, 24 can be planned from the report for the week ending 26 December 2026. Of the rest, 37 are out of season or no longer reported, 8 are too small and 3 have too little recent history, and the planner says which. It gives no visa-worker number for a district USDA has not reported for a year.
+
+The low-to-high range is meant to hold the outcome 80% of the time. On 11 dates from October 2025 to November 2026 it held 80% of 1,013 outcomes. On ten earlier dates, 2023 to 2025, it also held 80%. It is less reliable in autumn, when picking moves from the coast to the desert. On the November dates it held 60% in 2023, 59% in 2024, 66% in 2025 and 76% in 2026. The ranges are wide, typically 50 to 80 workers for a farm that peaks at 100, because one width is used for steady and volatile districts alike.
+
+The plan is for a farm that moves exactly like its district. A grower's own fields should overrule it.
 
 ## What isn't covered
 

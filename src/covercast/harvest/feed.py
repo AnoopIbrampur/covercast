@@ -166,3 +166,8 @@ def splice(pdf: pd.DataFrame, feed: pd.DataFrame, last_pdf_week: pd.Timestamp | 
     last = pd.Timestamp(last_pdf_week)
     rows = pd.concat([pdf[pdf["week_ending"] <= last], feed[feed["week_ending"] > last]], ignore_index=True)
     return rows.assign(closing=rows["closing"].eq(True))
+
+
+def refresh(saved: pd.DataFrame, new: pd.DataFrame, locked: pd.Timestamp | str) -> pd.DataFrame:
+    """Saved rows up to the `locked` week, new rows after it. USDA can correct an old report, and the scored weeks must not move."""
+    return pd.concat([saved[saved["week_ending"] <= locked], new[new["week_ending"] > locked]], ignore_index=True)
