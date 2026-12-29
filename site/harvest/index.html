@@ -230,6 +230,7 @@ th:first-child, td:first-child { text-align: left; padding-left: 0; }
   .tile .v { font-size: 1.375rem; }
   .tile .k { font-size: 0.75rem; }
   th, td { padding-inline: 0.3rem; }
+  th { white-space: normal; vertical-align: bottom; }
 }
 </style>
 </head>
@@ -332,7 +333,7 @@ th:first-child, td:first-child { text-align: left; padding-left: 0; }
     if (s.peak >= 1 && s.peak <= 5000) state.peak = Math.round(s.peak);
   } catch (e) {}
   // Open on the district shipping the most right now.
-  if (!state.pair) state.pair = key(P.reduce((a, b) => (b.volume > a.volume && (b.plan || !a.plan) ? b : a)));
+  if (!state.pair) { const some = P.filter(plan); state.pair = key((some.length ? some : P).reduce((a, b) => (b.volume > a.volume ? b : a))); }
   const save = () => { try { localStorage.setItem("covercast-farms", JSON.stringify({ pair: state.pair, peak: state.peak })); } catch (e) {} };
   const pair = () => P.find((p) => key(p) === state.pair);
   const size = () => state.peak / 100;
@@ -354,9 +355,10 @@ th:first-child, td:first-child { text-align: left; padding-left: 0; }
         : plain(p.why_not);
       return;
     }
-    const x = w[state.week], n = Math.round(x.crew * k), seen = p.past[p.past.length - 1];
+    const x = w[state.week], n = Math.round(x.crew * k), lo = Math.round(x.low * k), hi = Math.round(x.high * k), seen = p.past[p.past.length - 1];
     $("headline").textContent = `${count(n)} picker${n === 1 ? "" : "s"}`;
-    $("lede").textContent = `To plan for the week ending ${long(weekEnd(state.week))}. The likely range is ${count(x.low * k)} to ${count(x.high * k)}.`
+    $("lede").textContent = `To plan for the week ending ${long(weekEnd(state.week))}. The likely range is ${count(lo)} to ${count(hi)}.`
+      + (n > hi || n < lo ? " The plan falls outside it because the two are worked out separately." : "")
       + (seen == null ? "" : ` The latest report, for the week ending ${long(last)}, works out to ${count(seen * k)}.`)
       + (over(state.week) ? " That week has already passed." : state.week === 0 ? " This first week was not part of the tests." : "");
   }
@@ -510,7 +512,7 @@ th:first-child, td:first-child { text-align: left; padding-left: 0; }
   $("stale").textContent = `This page has not been updated since USDA's report for the week ending ${long(last, true)}. Check the dates before using these numbers.`;
   $("foot").append(...[
     "These are growing districts, not farms. The plan is for a farm whose harvest rises and falls exactly like its district, so your own fields should overrule it. No grower has tried it yet.",
-    `Workers needed come from the volume USDA reports as shipped, measured against the busiest week of the past year. It assumes the crew can be resized every week. The plan sits above the middle of the forecast because a missing hour is charged at ${M.under_multiplier}× the wage of $${M.wage} and an idle one at 1×. Visa costs assume $${M.up_front.toLocaleString("en-US")} up front per worker. These are assumptions, not measurements.`,
+    `Workers needed come from the volume USDA reports as shipped, measured against the busiest week of the past year. Weeks after a season ends count as zero, and where USDA doesn't say a season is over, I infer it. It assumes the crew can be resized every week. The plan sits above the middle of the forecast because a missing hour is charged at ${M.under_multiplier}× the wage of $${M.wage} and an idle one at 1×. Visa costs assume $${M.up_front.toLocaleString("en-US")} up front per worker. These are assumptions, not measurements.`,
   ].map((t) => node("span", "", t)));
   const links = node("span", "", "Method, tests and full results: "), a = node("a", "", "github.com/AnoopIbrampur/covercast");
   a.href = "https://github.com/AnoopIbrampur/covercast/blob/main/docs/HARVEST.md"; a.target = "_blank"; a.rel = "noopener"; links.append(a); $("foot").append(links);

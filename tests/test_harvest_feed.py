@@ -69,6 +69,7 @@ def test_splice_takes_each_week_from_one_source():
 
 def test_newer_reports_cannot_reach_the_scored_period(monkeypatch, tmp_path):
     new = pd.read_csv(cli.FEED, parse_dates=["report", "week_ending"])
+    new = new[new["week_ending"] <= FRESH_LAST_WEEK]  # the saved file grows every week
     last = new[new["week_ending"] == FRESH_LAST_WEEK]
     later = last.assign(week_ending=last["week_ending"] + pd.Timedelta(days=7), report=last["report"] + pd.Timedelta(days=7), w0=999.0, w1=999.0, w2=999.0)
     monkeypatch.setattr(cli, "FEED", tmp_path / "feed.csv.gz")
