@@ -70,7 +70,7 @@ def dispatch(args: argparse.Namespace) -> None:
 
         rows = read_dir(fetch())
         rows = rows[rows["week_ending"] > LAST_PDF_WEEK]
-        rows.to_csv(FEED, index=False)
+        rows.to_csv(FEED, index=False, compression={"method": "gzip", "mtime": 1})  # same data, same file
         print(f"{rows['week_ending'].nunique()} weeks after {LAST_PDF_WEEK}, {len(rows):,} rows -> {FEED.relative_to(ROOT)}")
     elif cmd == "weather":
         from .places import places_for
@@ -99,18 +99,23 @@ def dispatch(args: argparse.Namespace) -> None:
         from .plan import contract_plan, crew_plan, find
         from .season import ContractCosts
 
-        panel = load_panel()
+        panel = load_panel(feed=True)
         s = find(panel, args.crop, args.district)
         name = " | ".join(panel.series.iloc[s])
         print(f"{name}, {args.peak_crew:.0f} workers in last year's busiest week, data to {panel.weeks[-1].date()}\n")
         if pd.Timestamp.now() - panel.weeks[-1] > pd.Timedelta(days=21):
-            print("The data is out of date, so this shows what the plan would have been then. It is not advice for today.\n")
+            print("The data is out of date, so this shows what the plan would have been then. It is not advice for today.\n"
+                  "Refresh it with: covercast harvest feed\n")
         c = contract_plan(panel, s, args.peak_crew, ContractCosts(args.wage, up_front=args.up_front, under_multiplier=args.under_multiplier))
-        print(f"Next season: {c['weeks']} weeks from about {c['start'].date()}. Contract {c['contract']:.0f} visa workers.")
+        if c["too_soon"] is not None:
+            print(f"The season starting about {c['too_soon'].date()} is too close: visa workers have to be requested about ten weeks ahead.")
+        print(f"Next season{' to plan for' if c['too_soon'] is not None else ''}: {c['weeks']} weeks from about {c['start'].date()}. Contract {c['contract']:.0f} visa workers.")
         print(f"  expected cost ${c['cost']:,.0f}; at last year's peak ({c['last_peak']:.0f}) ${c['last_peak_cost']:,.0f}; "
-              f"at last year's average ({c['last_average']:.0f}) ${c['last_average_cost']:,.0f}\n")
+              f"at last year's average ({c['last_average']:.0f}) ${c['last_average_cost']:,.0f}\n"
+              "  In tests this did about as well as simply using last year's average.\n")
         try:
             plan = crew_plan(panel, s, args.peak_crew, CrewCosts(wage=args.wage, under_multiplier=args.under_multiplier))
             print(plan.to_string(index=False))
+            print("\nlow to high held about 80% of past outcomes. The first week is already under way and was not scored in the tests.")
         except SystemExit as e:
             print(e)

@@ -56,7 +56,10 @@ def contract_plan(panel: Panel, s: int, peak_crew: float, costs: S.ContractCosts
     if found is None:
         raise SystemExit("No clear season for this crop and district.")
     start, weeks = found
+    soon = None  # a season that is coming up, but too close to file for
     while start <= T - 1 + S.LEAD_WEEKS:
+        if start > T - 1:
+            soon = panel.weeks[0] + pd.Timedelta(weeks=start)
         start += 52
     seasons = S.past_seasons(filled[s], start, weeks, T - 1)
     if not seasons:
@@ -70,6 +73,6 @@ def contract_plan(panel: Panel, s: int, peak_crew: float, costs: S.ContractCosts
     sc = S.scenarios(past, changes)
     pick = S.cheapest(sc, costs)
     average = lambda h: float(S.season_cost(h, sc, costs).mean())  # noqa: E731
-    return {"start": panel.weeks[0] + pd.Timedelta(weeks=start), "weeks": weeks, "seasons": len(seasons), "contract": pick,
+    return {"too_soon": soon, "start": panel.weeks[0] + pd.Timedelta(weeks=start), "weeks": weeks, "seasons": len(seasons), "contract": pick,
             "cost": average(pick), "last_peak": float(peak_crew), "last_peak_cost": average(peak_crew),
             "last_average": float(round(past[0].mean())), "last_average_cost": average(round(past[0].mean()))}
