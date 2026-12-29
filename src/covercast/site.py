@@ -208,17 +208,26 @@ def build(panel: Panel, results_dir: Path, out_dir: Path, label: str, seed: int 
 
 
 TEMPLATE = Path(__file__).with_name("site_template.html")
+STYLE = Path(__file__).with_name("site_style.css")  # shared with the farm page
 
 
-def render(data_path: Path, out_dir: Path) -> None:
-    """index.html is a complete page for GitHub Pages; body.html is the same page without the document shell."""
-    data = Path(data_path).read_text().replace("</", "<\\/")  # keep "</script>" out of the inline JSON
-    body = TEMPLATE.read_text().replace("__DATA__", data)
-    (Path(out_dir) / "body.html").write_text(body)
+def _body(template: Path, data: str) -> str:
+    # keep "</script>" out of the inline JSON
+    return template.read_text().replace("__STYLE__", STYLE.read_text()).replace("__DATA__", data.replace("</", "<\\/"))
+
+
+def page(template: Path, data: str) -> str:
+    """A complete page with its style and data inside."""
     shell = (
         '<!doctype html>\n<html lang="en">\n<head>\n<meta charset="utf-8">\n'
         '<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">\n'
     )
-    head, rest = body.split("<style>", 1)
-    page = shell + head + "<style>" + rest.replace("</style>", "</style>\n</head>\n<body>", 1) + "\n</body>\n</html>\n"
-    (Path(out_dir) / "index.html").write_text(page)
+    head, rest = _body(template, data).split("<style>", 1)
+    return shell + head + "<style>" + rest.replace("</style>", "</style>\n</head>\n<body>", 1) + "\n</body>\n</html>\n"
+
+
+def render(data_path: Path, out_dir: Path) -> None:
+    """index.html is a complete page for GitHub Pages; body.html is the same page without the document shell."""
+    data = Path(data_path).read_text()
+    (Path(out_dir) / "body.html").write_text(_body(TEMPLATE, data))
+    (Path(out_dir) / "index.html").write_text(page(TEMPLATE, data))

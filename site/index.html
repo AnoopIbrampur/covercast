@@ -78,7 +78,10 @@ body {
 }
 .ident { display: flex; align-items: baseline; gap: 0.55rem; min-width: 0; }
 .ident b { font-size: 1.0625rem; font-weight: 600; letter-spacing: -0.022em; white-space: nowrap; }
-.ident span { color: var(--label-2); font-size: 0.8125rem; white-space: nowrap; }
+.pages { display: flex; gap: 0.15rem; }
+.pages a { color: var(--label-2); font-size: 0.875rem; letter-spacing: -0.01em; text-decoration: none; padding: 0.3rem 0.6rem; border-radius: 8px; }
+.pages a:hover { color: var(--label); }
+.pages a[aria-current] { color: var(--label); font-weight: 600; background: var(--fill); }
 .controls { display: flex; gap: 0.6rem; align-items: center; flex-wrap: wrap; }
 
 select {
@@ -192,7 +195,7 @@ footer a:hover { text-decoration: underline; }
 
 <header class="bar" id="bar">
   <div class="bar-inner">
-    <div class="ident"><b>Shift Board</b><span>Covercast</span></div>
+    <div class="ident"><b>Covercast</b><nav class="pages" aria-label="Pages"><a href="./" aria-current="page">Restaurants</a><a href="harvest/">Farms</a></nav></div>
     <div class="controls">
       <select id="store" aria-label="Restaurant"></select>
       <div class="seg" role="tablist" aria-label="View">
