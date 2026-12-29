@@ -1,9 +1,19 @@
 #!/usr/bin/env bash
 # Publishes main's site/ and waits until the live farm page shows the data that is on main.
+# Stops at once if it already does, unless this is a rehearsal.
 set -euo pipefail
 
+owner=${GITHUB_REPOSITORY%%/*}
+url="https://${owner,,}.github.io/${GITHUB_REPOSITORY#*/}/harvest/data.json"
+week_in() { python -c 'import json, sys; print(json.load(sys.stdin)["meta"]["data_to"])'; }
+live_week() { curl -sf "$url?at=$(date +%s)" | week_in 2>/dev/null || true; }
+
 git fetch -q origin main
-want=$(git show origin/main:site/harvest/data.json | python -c 'import json, sys; print(json.load(sys.stdin)["meta"]["data_to"])')
+want=$(git show origin/main:site/harvest/data.json | week_in)
+if [ -z "${REHEARSE:-}" ] && [ "$(live_week)" = "$want" ]; then
+  echo "The live page already shows the week ending $want." | tee -a "$GITHUB_STEP_SUMMARY"
+  exit 0
+fi
 since=$(date -u +%Y-%m-%dT%H:%M:%SZ)
 gh workflow run pages.yml --ref main
 
@@ -22,10 +32,8 @@ for _ in $(seq 60); do
 done
 [ "$state" = "completed success" ] || { echo "::error::Publishing ended as: $state"; exit 1; }
 
-owner=${GITHUB_REPOSITORY%%/*}
-url="https://${owner,,}.github.io/${GITHUB_REPOSITORY#*/}/harvest/data.json"
 for _ in $(seq 20); do
-  live=$(curl -sf "$url?run=$run" | python -c 'import json, sys; print(json.load(sys.stdin)["meta"]["data_to"])' || true)
+  live=$(live_week)
   if [ "$live" = "$want" ]; then
     echo "The live page shows the week ending $live${REHEARSE:+ (rehearsal: main was not changed)}" | tee -a "$GITHUB_STEP_SUMMARY"
     exit 0
