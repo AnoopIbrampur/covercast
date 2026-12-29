@@ -8,6 +8,9 @@ from covercast.harvest.places import crop, district, point
 @pytest.mark.parametrize("a,b", [
     ("SANTA MARIA DISTRICT", "SANTA MARIA CALIFORNIA"),
     ("OXNARD DISTRICT CALIFORNIA", "OXNARD, CALIFORNIA DISTRICT"),
+    ("LAST REPORT. MICHIGAN", "MICHIGAN"),
+    ("REPORT. SAN JOAQUIN VALLEY CALIFORNIA", "SAN JOAQUIN VALLEY CALIFORNIA"),
+    ("FLORIDA, SOUTH DISTRICT", "SOUTH FLORIDA"),
     ("LOWER RIO GRANDE VALLEY, TEXAS", "LOWER RIO GRANDE VALLEY TEXAS"),
 ])
 def test_spellings_of_one_district_match(a, b):

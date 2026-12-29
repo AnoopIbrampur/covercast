@@ -57,3 +57,4 @@ Made on 2026-12-29 while the data was still downloading, before any volume was c
 2. A district is only scored while its busiest week of the past year is at least 20 units (2 million lb). Volumes are printed as whole units, so below that the rounding alone is more than 5% of the crew.
 3. An outcome counts as known for training and padding only two weeks after it is first printed, when USDA's last revision is out.
 4. "Federal fees alone above $2,000" should read "can exceed $2,000" per worker. The $3,000 total is still my assumption.
+5. A report's week comes from two of three dates agreeing: the typed week line, the header date, the archive's release date. Two reports in March 2020 carry a stale week line; the figures they share with neighbouring reports confirm the outvoted line was wrong. The file archived for 15 January 2020 is a truck-rate report, so that week has no report.

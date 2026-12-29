@@ -16,14 +16,23 @@ ALIASES = {
     "OXNARD": "OXNARD CALIFORNIA",
     "SALINAS-WATSONVILLE": "SALINAS-WATSONVILLE CALIFORNIA",
     "SOUTH AND CENTRAL": "SOUTH AND CENTRAL CALIFORNIA",
+    "FLORIDA CENTRAL": "CENTRAL FLORIDA",
+    "FLORIDA SOUTH": "SOUTH FLORIDA",
+    "SOUTHERN NEW JERSEY": "SOUTH NEW JERSEY",
+    "SAN ANTONIO-WINTERGARDEN TEXAS": "SAN ANTONIO-WINTER GARDEN-LAREDO TEXAS",
 }
 CROPS = {"CANTALOUPS": "CANTALOUPES", "GREENS": "GREENS, KALE"}
+
+
+# The end of the entry above ("... LAST REPORT.") can run into a district's name.
+_STRAY = re.compile(r"^(?:(?:FIRST |LAST )?REPORT|DATE CORRECTED) (?=[A-Z])")
 
 
 def district(name: str) -> str:
     s = re.sub(r"[.,]", " ", name.upper())
     s = re.sub(r"\bDISTRICTS?\b", " ", s)
     s = re.sub(r"\s+", " ", s).strip()
+    s = _STRAY.sub("", s)
     return ALIASES.get(s, s)
 
 
@@ -50,6 +59,7 @@ POINTS: tuple[tuple[str, tuple[float, float]], ...] = (
     (r"SOUTH GEORGIA|^GEORGIA$", (31.45, -83.51)),
     (r"CENTRAL GEORGIA|WESTERN AND CENTRAL SOUTH CAROLINA", (32.55, -83.89)),
     (r"SOUTH CAROLINA", (33.98, -81.24)),
+    (r"WESTERN NORTH CAROLINA", (35.32, -82.46)),
     (r"NORTH CAROLINA", (35.00, -78.32)),
     (r"CENTRAL AND NORTH FLORIDA", (29.65, -82.32)),
     (r"NORTH.*FLORIDA", (28.80, -81.88)),
@@ -62,6 +72,8 @@ POINTS: tuple[tuple[str, tuple[float, float]], ...] = (
     (r"MICHIGAN", (42.40, -86.27)),
     (r"NEW JERSEY", (39.49, -75.03)),
     (r"NEW YORK", (42.88, -77.28)),
+    (r"OREGON AND WASHINGTON", (45.14, -122.86)),
+    (r"APPALACHIAN", (39.64, -77.72)),
     (r"WALLA WALLA|YAKIMA|WASHINGTON", (46.60, -120.51)),
     (r"OREGON", (45.14, -122.86)),
     (r"TENNESSEE", (36.16, -83.29)),

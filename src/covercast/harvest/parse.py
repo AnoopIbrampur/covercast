@@ -105,17 +105,32 @@ def _number(s: str) -> float:
     return float(s)
 
 
-def parse_text(text: str, released: str | None = None) -> pd.DataFrame:
-    """`released` is the archive's own date, used when the report's header has none that fits."""
-    week = week_ending(text)
-    if week is None:
-        raise ValueError("no week-ending line found")
+def saturday_before(day: pd.Timestamp) -> pd.Timestamp:
+    return day - pd.Timedelta(days=(day.day_of_week - 5) % 7 or 7)
+
+
+def dates(text: str, released: str | None = None) -> tuple[pd.Timestamp, pd.Timestamp]:
+    """The report's date and the Saturday its newest figures run to.
+
+    The week line is retyped by hand and is sometimes last week's, so it only
+    gets one vote. The header date and the archive's release date each imply a
+    week too (reports come out a few days after it ends). Two must agree.
+    """
+    typed = week_ending(text)
     stamp = re.search(rf"TRENDS\s+{_DATE.pattern[2:]}", text)
-    report = pd.Timestamp(" ".join(stamp.groups())) if stamp else pd.NaT
-    if not pd.Timedelta(0) < report - week <= pd.Timedelta(days=14):
-        if released is None:
-            raise ValueError("no report date found")
-        report = pd.Timestamp(released)
+    header = pd.Timestamp(" ".join(stamp.groups())) if stamp else None
+    release = pd.Timestamp(released) if released else None
+    votes = [typed, *(saturday_before(d) for d in (header, release) if d is not None)]
+    votes = [v for v in votes if v is not None and v.day_of_week == 5]
+    week = next((v for v in votes if votes.count(v) > 1), None)
+    if week is None:
+        raise ValueError(f"no two dates agree on the week: {[str(v.date()) for v in votes]}")
+    return next(d for d in (header, release) if d is not None and saturday_before(d) == week), week
+
+
+def parse_text(text: str, released: str | None = None) -> pd.DataFrame:
+    """`released` is the archive's own date for the file."""
+    report, week = dates(text, released)
     body = _FOOTNOTE.sub("", _FURNITURE.sub("", text))
     rows = []
     # The commodity heading can be repeated when a section runs onto a new page.

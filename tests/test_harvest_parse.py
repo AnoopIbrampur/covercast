@@ -4,7 +4,7 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from covercast.harvest.parse import outlook, parse_text, week_ending
+from covercast.harvest.parse import dates, outlook, parse_text, week_ending
 
 FOOT = """Unless otherwise stated, shipments, crossings, or imports are for the weeks ending {weeks}, in that order, in thousand
 hundredweight (cwt) or 100,000-pound units. The expected movement is for the period of June 8 through June 21. No consideration
@@ -102,3 +102,16 @@ def test_report_date_falls_back_to_the_archive_when_the_header_is_missing():
     assert parse_text(text, released="2025-06-11").report.iloc[0] == pd.Timestamp("2025-06-11")
     with pytest.raises(ValueError):
         parse_text(text)
+
+
+def test_a_stale_week_line_is_outvoted():
+    # USDA's 31 March 2020 report still says "March 07, 14 and 21"; its figures run to the 28th.
+    text = "TRENDS\nMarch 31, 2020\nweeks ending March 07, 14 and 21, 2020 in that order"
+    assert dates(text, "2020-04-03") == (pd.Timestamp("2020-03-31"), pd.Timestamp("2020-03-28"))
+
+
+def test_a_wrong_header_date_is_outvoted_and_three_way_disagreement_is_refused():
+    text = "TRENDS\nMarch 9, 2019\nweeks ending February 9, 16, and 23, 2019 in that order"
+    assert dates(text, "2019-02-26") == (pd.Timestamp("2019-02-26"), pd.Timestamp("2019-02-23"))
+    with pytest.raises(ValueError, match="no two dates agree"):
+        dates(text, "2019-03-26")
