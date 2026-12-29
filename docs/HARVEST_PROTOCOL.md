@@ -1,0 +1,54 @@
+# Harvest crew planning: test rules
+
+Written on 2026-12-29, before any forecast was scored. At this point I had parsed one weekly report to check the parser and had not looked at any volumes over time. Changes after this commit are listed at the bottom with the reason.
+
+## Question
+
+Does covercast's method (forecast a range, then staff to the point where idle and short hours balance) save harvest labor cost on farms, compared with rules a grower could run on paper? And does weather help?
+
+## Data
+
+USDA "National Shipping Point Trends", weekly, December 2018 to September 2025. Each report gives three weeks of shipments per crop and growing district, and USDA's own call on whether the next two weeks go up, down or stay level.
+
+- Volume shipped stands in for volume picked. That only makes sense for crops that are picked by hand and shipped within days, so stored, machine-picked and tree-held crops are out (apples, pears, grapes, potatoes, onions, carrots, citrus, avocados and similar). The list of included crops is fixed in `harvest/panel.py` before scoring.
+- Only US districts. No imports or border crossings.
+- A district-crop pair is included if it has at least 60 reported nonzero weeks before 2023. No pair is added or dropped because of how well it forecasts.
+- At each report date, a method sees only numbers printed in that report or earlier ones, in their first-printed form if they had not been revised yet. The truth is the last printed figure for a week.
+
+A district total is not a farm. It is smoother than any one farm's harvest. Results describe a farm whose harvest moves exactly like its district, scaled so the busiest week of the last year needs 100 workers.
+
+## Split
+
+- Development: reports before 2023-01-01. Features, settings and the best paper rule are chosen here only.
+- Test: reports from 2023-01-01 on. Scored once, with walk-forward refits.
+- Later check: anything after September 2025 is not in this archive. It needs USDA's data API and stays unseen until then.
+
+## Test 1: weekly crew size, 2 to 4 weeks ahead
+
+Costs per worker-week: idle time costs the wage, short time costs twice the wage (covercast's default), $24.42 an hour loaded, 40 hours. Repeated at 1.5x and 3x.
+
+Paper rules: same as last week; last year's change over the same weeks applied to this week; last week adjusted by USDA's up/down/same call; and the average of the first two. Each gets a padding factor per lead time, tuned on past data only.
+
+The model passes if its test cost is below the paper rule that was best in development, the 95% interval on the difference excludes zero (resampling whole calendar months, because districts move together), and the saving is at least 5%. Between 0 and 5% counts as real but too small to matter.
+
+## Test 2: does weather help?
+
+The same model with and without weather at the district's location: observed weather up to the report date, and separately the true weather over the coming weeks, which nobody could have. The second is a ceiling. If even the ceiling is under 2%, weather-based harvest forecasts are not worth building on this data.
+
+## Test 3: how many visa workers to contract
+
+Decided 10 weeks before the season starts, because H-2A job orders are filed 60 to 75 days ahead (20 CFR 655.121).
+
+Costs: $3,000 per worker up front (an assumption; Farm Bureau puts federal fees alone above $2,000), wages on hours worked, a guarantee of at least 75% of contract hours, and 2x wage for each hour of picking the crew can't cover. Repeated at $2,000 and $5,000 up front and at 1.5x and 3x.
+
+Paper rules: contract for last season's peak; for last season's average; and for the number that would have been cheapest last season. The method contracts for the number with the lowest average cost across past seasons, widened by how much seasons in other districts have shifted.
+
+It passes if its total test-season cost is below the paper rule that was best in development and the 95% interval excludes zero (resampling districts).
+
+## What I will report
+
+All three tests, whichever way they go, including the cost settings where the answer flips.
+
+## Changes
+
+None yet.
